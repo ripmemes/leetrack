@@ -5,6 +5,7 @@ from typing import Any
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 import jwt
+from sqlalchemy.exc import IntegrityError
 
 from models import Users, db
 
@@ -47,7 +48,12 @@ class AuthService:
         hashed_password = self.ph.hash(password)
         user = Users(username=username, email=email, password=hashed_password)
         db.session.add(user)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError as exc:
+            # Another request registered the same name or email after the check above.
+            db.session.rollback()
+            raise ValueError("Username or email already in use.") from exc
         return user
 
     def authenticate(self, identifier: str, password: str) -> str:
@@ -67,12 +73,12 @@ class AuthService:
             (Users.username == identifier) | (Users.email == identifier)
         ).first()
         if not user:
-            raise ValueError("User not found.")
+            raise ValueError("Invalid credentials")
 
         try:
             self.ph.verify(user.password, password)
         except VerifyMismatchError as exc:
-            raise ValueError("Invalid password.") from exc
+            raise ValueError("Invalid credentials") from exc
 
         token_content: dict[str, Any] = {
             "user_id": user.id,

@@ -1,6 +1,7 @@
 from functools import wraps
 from typing import Any, Callable
 from flask import Flask, Response, jsonify, request
+from flask_limiter import Limiter, RateLimitExceeded
 import jwt
 
 from services.ai_service import AiTutorService
@@ -9,6 +10,8 @@ from services.conversation_service import ConversationService
 from services.leetcode_service import LeetCodeService
 
 AUTH_COOKIE = "access_token"
+LEETCODE_LIMIT = "30 per minute"
+MAX_PROBLEMS_PER_PAGE = 50
 
 
 class Routes:
@@ -21,6 +24,7 @@ class Routes:
         leetcode_service: LeetCodeService,
         conversation_service: ConversationService,
         ai_service: AiTutorService,
+        limiter: Limiter,
     ) -> None:
         """Injects domain services and registers routes."""
         self.app = app
@@ -28,6 +32,7 @@ class Routes:
         self.leetcode_service = leetcode_service
         self.conversation_service = conversation_service
         self.ai_service = ai_service
+        self.limiter = limiter
         self._register_routes()
 
     def token_required(self, f: Callable[..., Any]) -> Callable[..., Any]:
@@ -51,7 +56,12 @@ class Routes:
         return decorated
 
     def _register_routes(self) -> None:
+        @self.app.errorhandler(RateLimitExceeded)
+        def rate_limited(_: RateLimitExceeded) -> tuple[dict[str, str], int]:
+            return {"error": "Too many requests. Please try again later."}, 429
+
         @self.app.route("/register", methods=["POST"])
+        @self.limiter.limit("5 per hour")
         def register() -> tuple[dict[str, str], int]:
             data = request.get_json(silent=True) or {}
             username = data.get("username")
@@ -68,6 +78,7 @@ class Routes:
                 return {"error": str(e)}, 400
 
         @self.app.route("/login", methods=["POST"])
+        @self.limiter.limit("5 per minute")
         def login() -> tuple[Any, int]:
             """Verifies credentials and sets the token as an HttpOnly cookie."""
             data = request.get_json(silent=True) or {}
@@ -113,6 +124,7 @@ class Routes:
             """Returns the authenticated user ID."""
             return jsonify({"userId": request.user_id})
         @self.app.route("/api/contest")
+        @self.limiter.limit(LEETCODE_LIMIT)
         def contest() -> Any:
             """Fetches upcoming LeetCode contests."""
             try:
@@ -137,6 +149,7 @@ class Routes:
             return jsonify(data), 200
 
         @self.app.route("/api/daily")
+        @self.limiter.limit(LEETCODE_LIMIT)
         def daily() -> Any:
             try:
                 data = self.leetcode_service.get_daily_challenge()
@@ -145,12 +158,17 @@ class Routes:
                 return jsonify({"error": "Fetching daily challenge failed"}), 404
 
         @self.app.route("/api/problems")
+        @self.limiter.limit(LEETCODE_LIMIT)
         def problems() -> Any:
             skip = request.args.get("skip", default=0, type=int)
             limit = request.args.get("limit", default=15, type=int)
             difficulties = request.args.getlist("difficulties", type=str)
             languages = request.args.getlist("languages", type=str)
             topics = request.args.getlist("topics", type=str)
+
+            if skip < 0 or limit < 1:
+                return jsonify({"error": "skip must be 0 or more and limit 1 or more"}), 400
+            limit = min(limit, MAX_PROBLEMS_PER_PAGE)
 
             try:
                 data = self.leetcode_service.get_problems(
@@ -166,6 +184,7 @@ class Routes:
 
         @self.app.route("/api/ai", methods=["POST"])
         @self.token_required
+        @self.limiter.limit("10 per minute", key_func=lambda: f"user:{request.user_id}")
         def ai() -> tuple[Any, int]:
             data = request.get_json(silent=True) or {}
             problem_id = data.get("problem_id")

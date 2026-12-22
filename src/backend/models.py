@@ -18,9 +18,16 @@ class DatabaseModel:
     def create_all(self, app):
         with app.app_context():
             self.db.create_all()
+            # create_all skips existing tables, so add their indexes separately.
+            for index in Users.__table__.indexes:
+                index.create(self.db.engine, checkfirst=True)
 
 
 class Users(db.Model):
+    __table_args__ = (
+        db.Index("uq_users_username", "username", unique=True),
+        db.Index("uq_users_email", "email", unique=True),
+    )
     id = db.Column('id', db.Integer, primary_key=True)
     username = db.Column(db.String(200))
     email = db.Column(db.String(100))
