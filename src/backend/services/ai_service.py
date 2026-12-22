@@ -7,7 +7,7 @@ class AiTutorService:
     """Manages AI tutor interactions, prompt construction, and response guardrails."""
 
     def __init__(
-        self, client: OpenAI, conversation_service: ConversationService, model_name: str = "groq/compound-mini"
+        self, client: OpenAI, conversation_service: ConversationService, model_name: str
     ) -> None:
         """Initializes the AiTutorService.
 
@@ -38,49 +38,51 @@ class AiTutorService:
         Returns:
             A tuple of (ai_reply, conversation_id).
         """
-        convo = self.conversation_service.get_or_create_conversation(
-            user_id=user_id, problem_id=problem_id, conversation_id=conversation_id
-        )
-
-        # 1. Record user message
-        self.conversation_service.add_message(
-            conversation_id=convo.id, user_id=user_id, role="user", content=message_text
-        )
-
-        # 2. Build Prompt History
-        # Read the database: cached history would miss the message added above.
-        msgs = self.conversation_service.get_conversation_messages(convo.id, user_id, use_cache=False)
+        # 1. Build prompt from the saved history. Nothing is written before the AI
+        # answers: an open write transaction would lock SQLite for other requests.
+        history = []
+        if conversation_id:
+            history = self.conversation_service.get_conversation_messages(
+                conversation_id, user_id, use_cache=False
+            )
         prompt = [
-            {"role": "system", "content": f"Conversation ID: {convo.id}"},
             {
                 "role": "system",
                 "content": (
                     "You are an algorithm tutor. Do not provide full code. "
-                    "Only give explanations, hints, and pseudocode."
+                    "Only give explanations, hints, and pseudocode. "
+                    "Write pseudocode as a plain numbered list, never in code blocks or backticks."
                 ),
             },
         ]
-        for m in msgs:
+        for m in history:
             prompt.append({"role": m["role"], "content": m["content"]})
+        prompt.append({"role": "user", "content": message_text})
 
-        # 3. Call LLM
+        # 2. Call LLM
         response = self.client.chat.completions.create(
             model=self.model_name,
             messages=prompt,
         )
         reply = response.choices[0].message.content or ""
 
-        # 4. Guardrail: prevent code leaks
+        # 3. Guardrail: prevent code leaks
         if "```" in reply:
             reply = "⚠️ Debug reply: Full code is not allowed"
 
-        # 5. Record assistant response & commit
+        # 4. Record both messages & commit
+        convo = self.conversation_service.get_or_create_conversation(
+            user_id=user_id, problem_id=problem_id, conversation_id=conversation_id
+        )
+        self.conversation_service.add_message(
+            conversation_id=convo.id, user_id=user_id, role="user", content=message_text
+        )
         self.conversation_service.add_message(
             conversation_id=convo.id, user_id=user_id, role="assistant", content=reply
         )
         db.session.commit()
 
-        # 6. Invalidate caches
+        # 5. Invalidate caches
         self.conversation_service.invalidate_cache(user_id, convo.id)
 
         return reply, convo.id

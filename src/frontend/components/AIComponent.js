@@ -11,9 +11,11 @@ function AIComponent({ userId }) {
     const [isMinimized, setIsMinimized] = useState(false)
     const [menuOpen, setMenuOpen] = useState(true) // Hide or show conversations menu
     const [submitting, setSubmitting] = useState(false)
+    const [loadingMsgs, setLoadingMsgs] = useState(false)
     const [error, setError] = useState(null) // changed to null
 
     const convoId = useRef(null) // the open conversation, null until the server creates one
+    const loadId = useRef(0) // increases when the open chat changes, so late responses can be ignored
 
     const fetchConversations = useCallback(async () => {
         try {
@@ -43,8 +45,19 @@ function AIComponent({ userId }) {
         }
     }, [isOpen, userId, fetchConversations])
 
-    const fetchMessages = async (conversationId) => {
-        if (conversationId === -1) return
+    const closeConversation = () => {
+        loadId.current += 1
+        convoId.current = null
+        setConvoMsgs(null)
+        setLoadingMsgs(false)
+    }
+
+    const openConversation = async (conversationId) => {
+        const currentLoad = ++loadId.current
+        convoId.current = conversationId
+        setConvoMsgs(null)
+        setError(null)
+        setLoadingMsgs(true)
 
         try {
             const response = await fetch(
@@ -63,11 +76,14 @@ function AIComponent({ userId }) {
             }
 
             const res = await response.json()
+            if (currentLoad !== loadId.current) return
             setConvoMsgs(res)
         } catch (err) {
+            if (currentLoad !== loadId.current) return
             console.error('Error fetching messages for this conversation', err)
             setError(err)
-            setConvoMsgs(null)
+        } finally {
+            if (currentLoad === loadId.current) setLoadingMsgs(false)
         }
     }
 
@@ -87,8 +103,7 @@ function AIComponent({ userId }) {
             }
 
             if (conversationId === convoId.current) {
-                convoId.current = null
-                setConvoMsgs(null)
+                closeConversation()
             }
 
             setConversations((prev) => prev.filter((msg) => msg.id !== conversationId))
@@ -163,10 +178,7 @@ function AIComponent({ userId }) {
                             <button
                                 className="flex-1 text-left text-xs font-medium text-slate-700 hover:text-orange-600"
                                 disabled={submitting}
-                                onClick={() => {
-                                    fetchMessages(convo.id)
-                                    convoId.current = convo.id
-                                }}
+                                onClick={() => openConversation(convo.id)}
                             >
                                 Chat #{convo.id}
                             </button>
@@ -189,7 +201,7 @@ function AIComponent({ userId }) {
         if (!convoMsgs || convoMsgs.length === 0) {
             return (
                 <div className="flex h-full items-center justify-center text-sm text-slate-500">
-                    Start a new conversation
+                    {loadingMsgs ? 'Loading...' : 'Start a new conversation'}
                 </div>
             )
         }
@@ -271,10 +283,7 @@ function AIComponent({ userId }) {
                                     <button
                                         className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500 hover:text-orange-600"
                                         disabled={submitting}
-                                        onClick={() => {
-                                            convoId.current = null
-                                            setConvoMsgs(null)
-                                        }}
+                                        onClick={closeConversation}
                                     >
                                         New chat
                                     </button>
@@ -291,7 +300,7 @@ function AIComponent({ userId }) {
                                     />
                                     <button
                                         type="submit"
-                                        disabled={submitting || message.trim() === ''}
+                                        disabled={submitting || loadingMsgs || message.trim() === ''}
                                         className="rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-slate-300"
                                     >
                                         {submitting ? '...' : 'Send'}

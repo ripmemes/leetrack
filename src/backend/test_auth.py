@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import sqlite3
 import sys
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -321,3 +322,42 @@ def test_failed_ai_call_does_not_cache_the_unsaved_message(backend, make_user, a
 
     messages = client.get(f"/api/messages?conversation_id={convo}").get_json()
     assert [m["content"] for m in messages] == ["first", "A hint"]
+
+
+@pytest.mark.parametrize("url", ["/login", "/register"])
+@pytest.mark.parametrize(
+    "body",
+    [
+        [1],
+        "text",
+        {"username/e-mail": {"a": 1}, "username": {"a": 1}, "e-mail": "a@x.io", "password": "pw"},
+        {"username/e-mail": "alice", "username": "alice", "e-mail": "a@x.io", "password": 5},
+    ],
+)
+def test_malformed_credentials_are_rejected(backend, make_user, url, body):
+    assert backend.app.test_client().post(url, json=body).status_code == 400
+
+
+@pytest.mark.parametrize("body", [[1], {"message": {"a": 1}}])
+def test_malformed_ai_message_is_rejected(make_user, ai_client, body):
+    client, _ = make_user("alice")
+    assert client.post("/api/ai", json=body).status_code == 400
+    ai_client.chat.completions.create.assert_not_called()
+
+
+def test_database_is_not_locked_while_the_ai_answers(backend, make_user, ai_client):
+    client, _ = make_user("alice")
+    convo = client.post("/api/ai", json={"message": "first"}).get_json()["conversation_id"]
+    answer = ai_client.chat.completions.create.return_value
+
+    def write_from_another_connection(**_):
+        other = sqlite3.connect(backend.app.config["SQLALCHEMY_DATABASE_URI"][len("sqlite:///"):], timeout=0)
+        other.execute("BEGIN IMMEDIATE")  # raises "database is locked" if a write is open
+        other.close()
+        return answer
+
+    ai_client.chat.completions.create.side_effect = write_from_another_connection
+    assert client.post("/api/ai", json={"message": "new chat"}).status_code == 200
+    assert client.post(f"/api/ai?convoId={convo}", json={"message": "second"}).status_code == 200
+    messages = client.get(f"/api/messages?conversation_id={convo}").get_json()
+    assert [m["content"] for m in messages] == ["first", "A hint", "second", "A hint"]

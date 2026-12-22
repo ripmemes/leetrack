@@ -49,7 +49,11 @@ limiter = Limiter(
 auth_service = AuthService(secret_key=SECRET_KEY, password_hasher=ph)
 leetcode_service = LeetCodeService(cache=cache)
 conversation_service = ConversationService(cache=cache)
-ai_service = AiTutorService(client=client, conversation_service=conversation_service)
+ai_service = AiTutorService(
+    client=client,
+    conversation_service=conversation_service,
+    model_name=os.getenv("AI_MODEL") or "openai/gpt-oss-20b",
+)
 CORS(
     app,
     origins=[os.getenv("FRONTEND_ORIGIN", "http://localhost:3000")],

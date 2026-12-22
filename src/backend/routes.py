@@ -14,6 +14,17 @@ LEETCODE_LIMIT = "30 per minute"
 MAX_PROBLEMS_PER_PAGE = 50
 
 
+def json_object() -> dict[str, Any]:
+    """Returns the JSON request body, or an empty dict if it is not an object."""
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+
+def is_text(*values: Any) -> bool:
+    """Tells whether all values are non-empty strings."""
+    return all(isinstance(value, str) and value for value in values)
+
+
 class Routes:
     """Registers application HTTP endpoints with injected domain services."""
 
@@ -63,12 +74,12 @@ class Routes:
         @self.app.route("/register", methods=["POST"])
         @self.limiter.limit("5 per hour")
         def register() -> tuple[dict[str, str], int]:
-            data = request.get_json(silent=True) or {}
+            data = json_object()
             username = data.get("username")
             email = data.get("e-mail")
             password = data.get("password")
 
-            if not username or not email or not password:
+            if not is_text(username, email, password):
                 return {"error": "All fields are required"}, 400
 
             try:
@@ -81,11 +92,11 @@ class Routes:
         @self.limiter.limit("5 per minute")
         def login() -> tuple[Any, int]:
             """Verifies credentials and sets the token as an HttpOnly cookie."""
-            data = request.get_json(silent=True) or {}
+            data = json_object()
             identifier = data.get("username/e-mail")
             password = data.get("password")
 
-            if not identifier or not password:
+            if not is_text(identifier, password):
                 return {"error": "Missing credentials"}, 400
 
             try:
@@ -186,12 +197,12 @@ class Routes:
         @self.token_required
         @self.limiter.limit("10 per minute", key_func=lambda: f"user:{request.user_id}")
         def ai() -> tuple[Any, int]:
-            data = request.get_json(silent=True) or {}
+            data = json_object()
             problem_id = data.get("problem_id")
             message = data.get("message")
             convo_id = request.args.get("convoId", type=int)
 
-            if not message:
+            if not is_text(message):
                 return jsonify({"error": "message is required"}), 400
 
             reply, convo_id = self.ai_service.chat(

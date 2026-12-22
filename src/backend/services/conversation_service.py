@@ -79,8 +79,7 @@ class ConversationService:
     ) -> list[dict[str, Any]]:
         """Returns ordered messages for a conversation.
 
-        Pass use_cache=False to include messages that are not committed yet.
-        The cache is then neither read nor written.
+        With use_cache=False the cache is neither read nor written.
         """
         cache_key = f"messages:conversation:{conversation_id}:user:{user_id}"
         cache = self.cache if use_cache else None
@@ -91,7 +90,7 @@ class ConversationService:
 
         messages = (
             Messages.query.filter_by(conversation_id=conversation_id, user_id=user_id)
-            .order_by(Messages.created_at)
+            .order_by(Messages.created_at, Messages.id)
             .all()
         )
         payload = [
