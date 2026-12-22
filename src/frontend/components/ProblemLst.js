@@ -99,7 +99,6 @@ function ProblemLst(){
                 query+=`&languages=${l}`
             })
             const response = await fetch(query)
-            skip.current += 30
             if (!response.ok){
                 const errorData = await response.json()
                 throw new Error(errorData.error || 'Network response was not ok')
@@ -108,6 +107,7 @@ function ProblemLst(){
 
             const result = await response.json()
             const newProblems = result['questions'] ?? []
+            skip.current += 15
             setHasMore(result.hasMore)
             setProblems(prev => [...prev, ...newProblems])
 

@@ -74,11 +74,18 @@ class ConversationService:
             self.cache.set_json(cache_key, result, ttl=600)
         return result
 
-    def get_conversation_messages(self, conversation_id: int, user_id: int) -> list[dict[str, Any]]:
-        """Returns ordered messages for a conversation."""
+    def get_conversation_messages(
+        self, conversation_id: int, user_id: int, use_cache: bool = True
+    ) -> list[dict[str, Any]]:
+        """Returns ordered messages for a conversation.
+
+        Pass use_cache=False to include messages that are not committed yet.
+        The cache is then neither read nor written.
+        """
         cache_key = f"messages:conversation:{conversation_id}:user:{user_id}"
-        if self.cache:
-            cached = self.cache.get_json(cache_key)
+        cache = self.cache if use_cache else None
+        if cache:
+            cached = cache.get_json(cache_key)
             if cached is not None:
                 return cached
 
@@ -91,8 +98,8 @@ class ConversationService:
             {"role": m.role, "content": m.content, "created_at": m.created_at.isoformat() if m.created_at else None}
             for m in messages
         ]
-        if self.cache:
-            self.cache.set_json(cache_key, payload, ttl=600)
+        if cache:
+            cache.set_json(cache_key, payload, ttl=600)
         return payload
 
     def delete_conversation(self, conversation_id: int, user_id: int) -> bool:

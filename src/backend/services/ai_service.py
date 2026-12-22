@@ -48,7 +48,8 @@ class AiTutorService:
         )
 
         # 2. Build Prompt History
-        msgs = self.conversation_service.get_conversation_messages(convo.id, user_id)
+        # Read the database: cached history would miss the message added above.
+        msgs = self.conversation_service.get_conversation_messages(convo.id, user_id, use_cache=False)
         prompt = [
             {"role": "system", "content": f"Conversation ID: {convo.id}"},
             {

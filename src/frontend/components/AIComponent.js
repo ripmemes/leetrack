@@ -13,8 +13,7 @@ function AIComponent({ userId }) {
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState(null) // changed to null
 
-    const convoId = useRef(1) // this is the pointer to the currently observed conversation
-    const convoEdge = useRef(1) // this is the pointer to the id of the next conversation
+    const convoId = useRef(null) // the open conversation, null until the server creates one
 
     const fetchConversations = useCallback(async () => {
         try {
@@ -88,6 +87,7 @@ function AIComponent({ userId }) {
             }
 
             if (conversationId === convoId.current) {
+                convoId.current = null
                 setConvoMsgs(null)
             }
 
@@ -107,11 +107,8 @@ function AIComponent({ userId }) {
         setError(null)
 
         try {
-            if (convoId.current === 0) {
-                convoId.current = 1
-            }
-
-            const response = await fetch(`http://localhost:5000/api/ai?convoId=${convoId.current}`, {
+            const query = convoId.current === null ? '' : `?convoId=${convoId.current}`
+            const response = await fetch(`http://localhost:5000/api/ai${query}`, {
                 method: 'POST',
                 credentials: 'include',
                 body: JSON.stringify({ message, problem_id: 1 }),
@@ -125,6 +122,7 @@ function AIComponent({ userId }) {
             }
 
             const result = await response.json()
+            convoId.current = result.conversation_id
             const qna = [
                 { role: 'user', content: message },
                 { role: 'assistant', content: result.reply }
@@ -132,14 +130,14 @@ function AIComponent({ userId }) {
 
             setConvoMsgs((prev) => (prev === null ? qna : [...prev, ...qna]))
             setConversations((prev) => {
-                if (prev.some((item) => item.id === convoId.current)) {
+                if (prev.some((item) => item.id === result.conversation_id)) {
                     return prev
                 }
 
                 return [
                     ...prev,
                     {
-                        id: convoId.current,
+                        id: result.conversation_id,
                         created_at: new Date(),
                         user_id: userId,
                         problem_id: 1
@@ -164,6 +162,7 @@ function AIComponent({ userId }) {
                         <div className="flex items-center justify-between gap-2 p-2">
                             <button
                                 className="flex-1 text-left text-xs font-medium text-slate-700 hover:text-orange-600"
+                                disabled={submitting}
                                 onClick={() => {
                                     fetchMessages(convo.id)
                                     convoId.current = convo.id
@@ -174,6 +173,7 @@ function AIComponent({ userId }) {
                             <button
                                 className="text-slate-400 hover:text-red-500"
                                 onClick={() => deleteConversation(convo.id)}
+                                disabled={submitting}
                                 aria-label="Delete conversation"
                             >
                                 🗑️
@@ -270,9 +270,9 @@ function AIComponent({ userId }) {
                                     </button>
                                     <button
                                         className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500 hover:text-orange-600"
+                                        disabled={submitting}
                                         onClick={() => {
-                                            convoEdge.current += 1
-                                            convoId.current = convoEdge.current
+                                            convoId.current = null
                                             setConvoMsgs(null)
                                         }}
                                     >
