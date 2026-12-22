@@ -1,12 +1,14 @@
 from functools import wraps
 from typing import Any, Callable
-from flask import Flask, jsonify, request
+from flask import Flask, Response, jsonify, request
 import jwt
 
 from services.ai_service import AiTutorService
-from services.auth_service import AuthService
+from services.auth_service import TOKEN_LIFETIME, AuthService
 from services.conversation_service import ConversationService
 from services.leetcode_service import LeetCodeService
+
+AUTH_COOKIE = "access_token"
 
 
 class Routes:
@@ -29,14 +31,13 @@ class Routes:
         self._register_routes()
 
     def token_required(self, f: Callable[..., Any]) -> Callable[..., Any]:
-        """Decorator ensuring the request carries a valid Bearer token."""
+        """Decorator ensuring the request carries a valid token cookie."""
         @wraps(f)
         def decorated(*args: Any, **kwargs: Any) -> Any:
-            auth_header = request.headers.get("Authorization", "")
-            if not auth_header.startswith("Bearer "):
+            token = request.cookies.get(AUTH_COOKIE)
+            if not token:
                 return jsonify({"error": "Token is missing!"}), 401
 
-            token = auth_header.split(" ")[1]
             try:
                 payload = self.auth_service.decode_token(token)
                 request.user_id = payload["user_id"]
@@ -67,7 +68,8 @@ class Routes:
                 return {"error": str(e)}, 400
 
         @self.app.route("/login", methods=["POST"])
-        def login() -> tuple[dict[str, str], int]:
+        def login() -> tuple[Any, int]:
+            """Verifies credentials and sets the token as an HttpOnly cookie."""
             data = request.get_json(silent=True) or {}
             identifier = data.get("username/e-mail")
             password = data.get("password")
@@ -77,10 +79,29 @@ class Routes:
 
             try:
                 token = self.auth_service.authenticate(identifier, password)
-                return {"token": token}, 200
             except ValueError as e:
                 return {"error": str(e)}, 401
-        
+
+            response = jsonify({"message": "Login successful"})
+            response.set_cookie(
+                AUTH_COOKIE,
+                token,
+                max_age=TOKEN_LIFETIME,
+                httponly=True,
+                samesite="Strict",
+                secure=not self.app.debug,
+            )
+            return response, 200
+
+        @self.app.route("/logout", methods=["POST"])
+        def logout() -> Response:
+            """Clears the token cookie. Works without a valid token."""
+            response = jsonify({"message": "Logged out"})
+            response.delete_cookie(
+                AUTH_COOKIE, httponly=True, samesite="Strict", secure=not self.app.debug
+            )
+            return response
+
         @self.app.route("/")
         @self.token_required
         def root() -> Any:
@@ -100,21 +121,19 @@ class Routes:
             except RuntimeError:
                 return jsonify({"error": "Fetching contests failed"}), 404
         @self.app.route("/api/conversations")
+        @self.token_required
         def conversations() -> tuple[Any, int]:
-            """Fetches user conversations or a single conversation."""
-            user_id = request.args.get("user_id", type=int)
-            if not user_id:
-                return jsonify({"error": "user_id is required"}), 400
-            data = self.conversation_service.get_user_conversations(user_id)
+            """Fetches the authenticated user's conversations."""
+            data = self.conversation_service.get_user_conversations(request.user_id)
             return jsonify(data), 200
         @self.app.route("/api/messages")
+        @self.token_required
         def messages() -> tuple[Any, int]:
             """Fetches message history for a given conversation."""
             convo_id = request.args.get("conversation_id", type=int)
-            user_id = request.args.get("user_id", type=int)
-            if not convo_id or not user_id:
-                return jsonify({"error": "conversation_id and user_id are required"}), 400
-            data = self.conversation_service.get_conversation_messages(convo_id, user_id)
+            if not convo_id:
+                return jsonify({"error": "conversation_id is required"}), 400
+            data = self.conversation_service.get_conversation_messages(convo_id, request.user_id)
             return jsonify(data), 200
 
         @self.app.route("/api/daily")
@@ -146,18 +165,18 @@ class Routes:
                 return jsonify({"error": "Fetching problems failed"}), 404
 
         @self.app.route("/api/ai", methods=["POST"])
+        @self.token_required
         def ai() -> tuple[Any, int]:
             data = request.get_json(silent=True) or {}
-            user_id = data.get("user_id")
             problem_id = data.get("problem_id")
             message = data.get("message")
             convo_id = request.args.get("convoId", type=int)
 
-            if not user_id or not message:
-                return jsonify({"error": "user_id and message are required"}), 400
+            if not message:
+                return jsonify({"error": "message is required"}), 400
 
             reply, convo_id = self.ai_service.chat(
-                user_id=user_id,
+                user_id=request.user_id,
                 message_text=message,
                 problem_id=problem_id,
                 conversation_id=convo_id,
@@ -165,14 +184,14 @@ class Routes:
             return jsonify({"reply": reply, "conversation_id": convo_id}), 200
 
         @self.app.delete("/api/deleteconvo")
+        @self.token_required
         def delconvo() -> tuple[dict[str, str], int]:
             conversation_id = request.args.get("conversation_id", type=int)
-            user_id = request.args.get("user_id", type=int)
 
-            if not conversation_id or not user_id:
-                return {"error": "conversation_id and user_id are required"}, 400
+            if not conversation_id:
+                return {"error": "conversation_id is required"}, 400
 
-            deleted = self.conversation_service.delete_conversation(conversation_id, user_id)
+            deleted = self.conversation_service.delete_conversation(conversation_id, request.user_id)
             if not deleted:
                 return {"error": "Conversation not found!"}, 404
 

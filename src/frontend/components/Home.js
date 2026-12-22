@@ -1,29 +1,10 @@
-import React, { useEffect } from 'react'
+import React from 'react'
 import { Daily } from './PostCard.js'
 import ContestBar from './ContestBar.js'
 import ProblemLst from './ProblemLst.js'
 import AIComponent from './AIComponent.js'
 
-function Home({ logged, setLogged, userId }) {
-    useEffect(() => {
-        const token = localStorage.getItem('token')
-        if (!token) {
-            return
-        }
-
-        fetch('http://localhost:5000/', {
-            headers: {
-                Authorization: 'Bearer ' + token
-            }
-        })
-            .then((res) => {
-                if (!res.ok) throw new Error('Not authorized')
-                return res.json()
-            })
-            .then(() => setLogged(true))
-            .catch(() => window.location.href = '/login')
-    }, [setLogged])
-
+function Home({ logged, userId }) {
     return (
         <div className="min-h-screen bg-gray-100">
             {!logged && <div>PLACEHOLDER PRESENTATION PAGE</div>}

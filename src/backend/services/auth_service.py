@@ -8,6 +8,8 @@ import jwt
 
 from models import Users, db
 
+TOKEN_LIFETIME = timedelta(hours=1)
+
 
 class AuthService:
     """Handles user registration, authentication, and token management."""
@@ -74,7 +76,7 @@ class AuthService:
 
         token_content: dict[str, Any] = {
             "user_id": user.id,
-            "exp": datetime.now(timezone.utc) + timedelta(hours=1),
+            "exp": datetime.now(timezone.utc) + TOKEN_LIFETIME,
         }
         return jwt.encode(token_content, self.secret_key, algorithm="HS256")
 

@@ -10,15 +10,22 @@ function App() {
     const [logged, setLogged] = useState(false)
     const [userId, setUserId] = useState(null)
     useEffect(() => {
-        const token = localStorage.getItem("token")
-        if (token) setLogged(true)
+        // Restore the login from the HttpOnly cookie, which JavaScript cannot read
+        fetch('http://localhost:5000/userId', { credentials: 'include' })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (!data) return
+                setUserId(data.userId)
+                setLogged(true)
+            })
+            .catch((err) => console.error('Could not restore login:', err))
     }, [])
 
     return (<>
         <Router>
-            <Navbar logged={logged} setLogged={setLogged} />
+            <Navbar logged={logged} setLogged={setLogged} setUserId={setUserId} />
             <Routes>
-                <Route path='/' element={<Home logged={logged} setLogged={setLogged} userId={userId} />} />
+                <Route path='/' element={<Home logged={logged} userId={userId} />} />
                 <Route path='/login' element={<LoginForm setLogged={setLogged} setUserId={setUserId} />} />
                 <Route path='/register' element={<RegisterForm />} />
             </Routes>

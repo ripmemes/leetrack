@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 
+const requestError = (response, fallback) =>
+    new Error(response.status === 401 ? 'Your session has expired. Please log out and log in again.' : fallback)
+
 function AIComponent({ userId }) {
     const [conversations, setConversations] = useState([])
     const [convoMsgs, setConvoMsgs] = useState(null)
@@ -15,7 +18,8 @@ function AIComponent({ userId }) {
 
     const fetchConversations = useCallback(async () => {
         try {
-            const response = await fetch(`http://localhost:5000/api/conversations?user_id=${userId}`, {
+            const response = await fetch('http://localhost:5000/api/conversations', {
+                credentials: 'include',
                 headers: {
                     'Content-Type': 'application/json'
                 },
@@ -32,7 +36,7 @@ function AIComponent({ userId }) {
             console.error('Error fetching conversations', err)
             setConversations([])
         }
-    }, [userId])
+    }, [])
 
     useEffect(() => {
         if (isOpen && userId) {
@@ -45,9 +49,10 @@ function AIComponent({ userId }) {
 
         try {
             const response = await fetch(
-                `http://localhost:5000/api/messages?conversation_id=${conversationId}&user_id=${userId}`,
+                `http://localhost:5000/api/messages?conversation_id=${conversationId}`,
                 {
                     method: 'GET',
+                    credentials: 'include',
                     headers: {
                         'Content-Type': 'application/json'
                     }
@@ -55,8 +60,7 @@ function AIComponent({ userId }) {
             )
 
             if (!response.ok) {
-                const errorMsg = await response.json()['error']
-                throw new Error(errorMsg || 'Network response was not ok')
+                throw requestError(response, 'Network response was not ok')
             }
 
             const res = await response.json()
@@ -71,9 +75,10 @@ function AIComponent({ userId }) {
     const deleteConversation = async (conversationId) => {
         try {
             const response = await fetch(
-                `http://localhost:5000/api/deleteconvo?conversation_id=${conversationId}&user_id=${userId}`,
+                `http://localhost:5000/api/deleteconvo?conversation_id=${conversationId}`,
                 {
-                    method: 'DELETE'
+                    method: 'DELETE',
+                    credentials: 'include'
                 }
             )
 
@@ -108,14 +113,15 @@ function AIComponent({ userId }) {
 
             const response = await fetch(`http://localhost:5000/api/ai?convoId=${convoId.current}`, {
                 method: 'POST',
-                body: JSON.stringify({ message, user_id: userId, problem_id: 1 }),
+                credentials: 'include',
+                body: JSON.stringify({ message, problem_id: 1 }),
                 headers: {
                     'Content-Type': 'application/json'
                 }
             })
 
             if (!response.ok) {
-                throw new Error('Network response was not ok')
+                throw requestError(response, 'Network response was not ok')
             }
 
             const result = await response.json()

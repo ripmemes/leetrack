@@ -32,41 +32,27 @@ export const Form = ({formType,fieldArr,backendURL,setLogged,setUserId}) => {
             }
             const response = await fetch(`http://localhost:5000/${backendURL}`, {
                 method : 'POST',
+                credentials : 'include',
                 headers : {
                     'Content-Type' : 'application/json'
                 },
                 body : JSON.stringify(formData),
             });
 
-            
-            
-            if (response.status == 404){
-                throw new Error(response.error)
-            }
+            const result = await response.json().catch(() => ({}));
             if (!response.ok){
-                throw new Error(response.error)
-            } 
-            
-            
+                throw new Error(result.error || 'The server returned an error')
+            }
 
-            const result = await response.json();
-            // in case of login
-            if (result.token){
-                console.log("handleSubmit, login condition worked!")
-                localStorage.setItem("token",result.token)
-                if (setLogged){
-                    setLogged(true)
+            if (backendURL === 'login'){
+                // The token is in an HttpOnly cookie; this also confirms the browser stored it
+                const userResponse = await fetch("http://localhost:5000/userId", { credentials: 'include' })
+                if (!userResponse.ok){
+                    throw new Error('Login was not saved. Please check that cookies are allowed.')
                 }
-                setMessage({type: 'success', text: "Login successful!"});
-                setFormData(defaultDictState);
-                const response2= await fetch("http://localhost:5000/userId",{
-                    headers: {
-                        "Authorization" : "Bearer " + localStorage.getItem("token")
-                    }
-                })
-                const result2 = await response2.json()
-                setUserId(result2['userId'])
-                console.log("USER ID IS : " + result2['userId'])
+                const { userId } = await userResponse.json()
+                setUserId(userId)
+                setLogged(true)
                 navigate("/")
             } else {
                 setMessage({type: 'success', text: "Register Successful! Please login."});

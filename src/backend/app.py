@@ -26,7 +26,6 @@ client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"), base_url="https://api.groq.
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL')
-CORS(app)
 ph = PasswordHasher()
 SECRET_KEY = os.getenv("SECRET_AUTHENTIFICATION_KEY")
 app.config["SECRET_KEY"] = SECRET_KEY
@@ -41,9 +40,10 @@ conversation_service = ConversationService(cache=cache)
 ai_service = AiTutorService(client=client, conversation_service=conversation_service)
 CORS(
     app,
-    resources={r"/*": {"origins": "*"}},
-    allow_headers=["Content-Type", "Authorization"],
-    methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    origins=[os.getenv("FRONTEND_ORIGIN", "http://localhost:3000")],
+    supports_credentials=True,
+    allow_headers=["Content-Type"],
+    methods=["GET", "POST", "DELETE", "OPTIONS"],
 )
 
 Routes(app, auth_service, leetcode_service, conversation_service, ai_service)

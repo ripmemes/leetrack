@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 // import { Button } from './Button';
 
-function Navbar({logged,setLogged}) {
+function Navbar({logged,setLogged,setUserId}) {
     const [click, setClick] = useState(false);
     // const [button, setButton] = useState(true);
 
@@ -17,14 +17,21 @@ function Navbar({logged,setLogged}) {
         // }
     };
 
-
-
-    useEffect(()=>{
-        const token = localStorage.getItem("token")
-        if (token){
-            setLogged(true)
+    const handleLogout = async () => {
+        closeMobileMenu()
+        try {
+            const response = await fetch('http://localhost:5000/logout', {
+                method: 'POST',
+                credentials: 'include'
+            })
+            if (!response.ok) throw new Error('Logout failed')
+            setLogged(false)
+            setUserId(null)
+        } catch (err) {
+            // Only the server can clear the cookie, so the user is still logged in
+            console.error('Logout error:', err)
         }
-    }, [setLogged])
+    }
 
     useEffect(() => {
         showButton();
@@ -73,10 +80,7 @@ function Navbar({logged,setLogged}) {
                          }
                          {logged && 
                          <li>
-                            <Link to='/' className="text-white px-4 py-2 block hover:border-b-4 hover:border-white transition duration-200" onClick={()=>{
-                                localStorage.removeItem("token")
-                                setLogged(false)
-                            }}>
+                            <Link to='/' className="text-white px-4 py-2 block hover:border-b-4 hover:border-white transition duration-200" onClick={handleLogout}>
                             Logout</Link></li>}
                     </ul>
                     {/* {button && <Button buttonStyle='btn--outline'>Register</Button>} */}
