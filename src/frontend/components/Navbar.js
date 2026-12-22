@@ -58,12 +58,6 @@ function Navbar({logged,setLogged}) {
                                 Home
                             </Link>
                         </li>
-                        {logged &&
-                        <li>
-                            <Link to='/dashboard' id='nav-dashboard' className='text-white px-4 py-2 block hover:border-b-4 hover:border-white transition duration-200' onClick={closeMobileMenu}>
-                                Dashboard
-                            </Link>
-                        </li>}
                         {!logged && 
                         
                         <><li>
