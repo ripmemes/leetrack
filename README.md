@@ -26,6 +26,7 @@ Create a `.env` file in the root directory:
 ```env
 OPENAI_API_KEY=your_groq_or_openai_api_key
 SECRET_AUTHENTIFICATION_KEY=your_jwt_secret
+AI_MODEL=openai/gpt-oss-20b
 DATABASE_URL=sqlite:///Users.sqlite3
 REDIS_URL=redis://localhost:6379/0
 FRONTEND_ORIGIN=http://localhost:3000
@@ -35,6 +36,7 @@ DEBUG=False
 | Setting | Meaning | Default |
 |---|---|---|
 | `OPENAI_API_KEY` | Groq API key, used by the AI tutor | none, required |
+| `AI_MODEL` | Groq model for the AI tutor. It must be available to your API key; `GET https://api.groq.com/openai/v1/models` lists those that are. | `openai/gpt-oss-20b` |
 | `SECRET_AUTHENTIFICATION_KEY` | Signs the login tokens | none, required |
 | `DATABASE_URL` | SQLAlchemy database URL | none, required |
 | `REDIS_URL` | Cache and rate limit storage | `redis://localhost:6379/0` |
