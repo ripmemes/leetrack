@@ -128,7 +128,7 @@ function AIComponent({ userId }) {
             const response = await fetch(`${API_URL}/ai${query}`, {
                 method: 'POST',
                 credentials: 'include',
-                body: JSON.stringify({ message, problem_id: 1 }),
+                body: JSON.stringify({ message }),
                 headers: {
                     'Content-Type': 'application/json'
                 }
@@ -156,8 +156,7 @@ function AIComponent({ userId }) {
                     {
                         id: result.conversation_id,
                         created_at: new Date(),
-                        user_id: userId,
-                        problem_id: 1
+                        user_id: userId
                     }
                 ]
             })

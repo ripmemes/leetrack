@@ -1,0 +1,46 @@
+{
+  "title": "Two buckets",
+  "difficulty": "Medium",
+  "topics": [
+    "Graphs",
+    "Breadth-first search"
+  ],
+  "summary": "You have two empty buckets of known sizes and as much water as you like. Return the smallest number of moves after which one of them holds exactly the goal amount, or -1 if that is impossible.\n\nEach of these is one move:\n\n- fill a bucket completely\n- empty a bucket\n- pour one bucket into the other until the first is empty or the second is full\n\nThe first move must fill the starting bucket, which is `\"one\"` or `\"two\"`. After that, you may never have the starting bucket empty while the other one is full.",
+  "link": "https://github.com/exercism/problem-specifications/tree/main/exercises/two-bucket",
+  "credit": "Adapted from the Exercism exercise \"two-bucket\", MIT License, Copyright (c) 2014, 2019, 2021 Exercism.",
+  "signature": {
+    "name": "count_moves",
+    "params": [
+      {
+        "name": "bucket_one",
+        "type": "int"
+      },
+      {
+        "name": "bucket_two",
+        "type": "int"
+      },
+      {
+        "name": "goal",
+        "type": "int"
+      },
+      {
+        "name": "start_bucket",
+        "type": "str"
+      }
+    ],
+    "returns": "int"
+  },
+  "tests": [
+    {"args": [3, 5, 1, "one"], "expected": 4},
+    {"args": [3, 5, 1, "two"], "expected": 8},
+    {"args": [7, 11, 2, "one"], "expected": 14},
+    {"args": [7, 11, 2, "two"], "expected": 18},
+    {"args": [1, 3, 3, "two"], "expected": 1},
+    {"args": [2, 3, 3, "one"], "expected": 2},
+    {"args": [5, 1, 2, "one"], "expected": 6},
+    {"args": [3, 15, 9, "one"], "expected": 6},
+    {"args": [6, 15, 5, "one"], "expected": -1},
+    {"args": [6, 15, 9, "one"], "expected": 10},
+    {"args": [5, 7, 8, "one"], "expected": -1}
+  ]
+}

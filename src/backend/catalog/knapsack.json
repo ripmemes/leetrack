@@ -1,0 +1,37 @@
+{
+  "title": "Knapsack",
+  "difficulty": "Medium",
+  "topics": [
+    "Dynamic programming"
+  ],
+  "summary": "You have a bag that can carry a certain weight, and a number of items. Item `i` weighs `weights[i]` and is worth `values[i]`. All numbers are positive, and there is only one of each item.\n\nReturn the highest total value you can pack without exceeding the capacity.",
+  "link": "https://github.com/exercism/problem-specifications/tree/main/exercises/knapsack",
+  "credit": "Adapted from the Exercism exercise \"knapsack\", MIT License, Copyright (c) 2014, 2019, 2021 Exercism.",
+  "signature": {
+    "name": "best_value",
+    "params": [
+      {
+        "name": "capacity",
+        "type": "int"
+      },
+      {
+        "name": "weights",
+        "type": "list[int]"
+      },
+      {
+        "name": "values",
+        "type": "list[int]"
+      }
+    ],
+    "returns": "int"
+  },
+  "tests": [
+    {"args": [100, [], []], "expected": 0},
+    {"args": [10, [100], [1]], "expected": 0},
+    {"args": [10, [2, 2, 2, 2, 10], [5, 5, 5, 5, 21]], "expected": 21},
+    {"args": [10, [2, 2, 2, 2, 10], [20, 20, 20, 20, 50]], "expected": 80},
+    {"args": [10, [5, 4, 6, 4], [10, 40, 30, 50]], "expected": 90},
+    {"args": [104, [25, 35, 45, 5, 25, 3, 2, 2], [350, 400, 450, 20, 70, 8, 5, 5]], "expected": 900},
+    {"args": [750, [70, 73, 77, 80, 82, 87, 90, 94, 98, 106, 110, 113, 115, 118, 120], [135, 139, 149, 150, 156, 163, 173, 184, 192, 201, 210, 214, 221, 229, 240]], "expected": 1458}
+  ]
+}

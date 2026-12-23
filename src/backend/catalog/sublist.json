@@ -1,0 +1,44 @@
+{
+  "title": "Sublist",
+  "difficulty": "Easy",
+  "topics": [
+    "Arrays"
+  ],
+  "summary": "You get two lists. Compare them and return one of these texts:\n\n- `\"equal\"` if both contain the same values in the same order\n- `\"superlist\"` if the first contains the second as an unbroken run\n- `\"sublist\"` if the second contains the first as an unbroken run\n- `\"unequal\"` otherwise\n\nEvery list contains the empty list.",
+  "link": "https://github.com/exercism/problem-specifications/tree/main/exercises/sublist",
+  "credit": "Adapted from the Exercism exercise \"sublist\", MIT License, Copyright (c) 2014, 2019, 2021 Exercism.",
+  "signature": {
+    "name": "compare_lists",
+    "params": [
+      {
+        "name": "first",
+        "type": "list[int]"
+      },
+      {
+        "name": "second",
+        "type": "list[int]"
+      }
+    ],
+    "returns": "str"
+  },
+  "tests": [
+    {"args": [[], []], "expected": "equal"},
+    {"args": [[], [1, 2, 3]], "expected": "sublist"},
+    {"args": [[1, 2, 3], []], "expected": "superlist"},
+    {"args": [[1, 2, 3], [1, 2, 3]], "expected": "equal"},
+    {"args": [[1, 2, 3], [2, 3, 4]], "expected": "unequal"},
+    {"args": [[1, 2, 5], [0, 1, 2, 3, 1, 2, 5, 6]], "expected": "sublist"},
+    {"args": [[1, 1, 2], [0, 1, 1, 1, 2, 1, 2]], "expected": "sublist"},
+    {"args": [[0, 1, 2], [0, 1, 2, 3, 4, 5]], "expected": "sublist"},
+    {"args": [[2, 3, 4], [0, 1, 2, 3, 4, 5]], "expected": "sublist"},
+    {"args": [[3, 4, 5], [0, 1, 2, 3, 4, 5]], "expected": "sublist"},
+    {"args": [[0, 1, 2, 3, 4, 5], [0, 1, 2]], "expected": "superlist"},
+    {"args": [[0, 1, 2, 3, 4, 5], [2, 3]], "expected": "superlist"},
+    {"args": [[0, 1, 2, 3, 4, 5], [3, 4, 5]], "expected": "superlist"},
+    {"args": [[1, 3], [1, 2, 3]], "expected": "unequal"},
+    {"args": [[1, 2, 3], [1, 3]], "expected": "unequal"},
+    {"args": [[1, 2], [1, 22]], "expected": "unequal"},
+    {"args": [[1, 2, 3], [3, 2, 1]], "expected": "unequal"},
+    {"args": [[1, 0, 1], [10, 1]], "expected": "unequal"}
+  ]
+}

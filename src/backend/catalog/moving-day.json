@@ -1,0 +1,39 @@
+{
+  "title": "Moving day",
+  "difficulty": "Medium",
+  "topics": [
+    "Graphs",
+    "Topological sort"
+  ],
+  "summary": "A move consists of tasks numbered from 0 to `tasks - 1`. Some have to wait for others: a rule `[a, b]` means that task `a` must be finished before task `b` starts.\n\nThe work is done in rounds. In one round, any number of tasks can be done side by side, as long as everything they wait for was finished in an earlier round.\n\nReturn the smallest number of rounds for all tasks, or -1 if tasks wait for each other in a circle.",
+  "link": null,
+  "credit": null,
+  "signature": {
+    "name": "count_rounds",
+    "params": [
+      {
+        "name": "tasks",
+        "type": "int"
+      },
+      {
+        "name": "rules",
+        "type": "list[list[int]]"
+      }
+    ],
+    "returns": "int"
+  },
+  "tests": [
+    {"args": [3, [[0, 1], [1, 2]]], "expected": 3},
+    {"args": [4, [[0, 2], [1, 2]]], "expected": 2},
+    {"args": [0, []], "expected": 0},
+    {"args": [5, []], "expected": 1},
+    {"args": [2, [[0, 1], [1, 0]]], "expected": -1},
+    {"args": [4, [[0, 1], [1, 2], [2, 1]]], "expected": -1},
+    {"args": [1, [[0, 0]]], "expected": -1},
+    {"args": [4, [[0, 1], [0, 2], [1, 3], [2, 3]]], "expected": 3},
+    {"args": [5, [[0, 4], [1, 2], [2, 3], [3, 4]]], "expected": 4},
+    {"args": [3, [[0, 1], [0, 1], [1, 2]]], "expected": 3},
+    {"args": [6, [[5, 4], [4, 3], [3, 2], [2, 1], [1, 0]]], "expected": 6},
+    {"args": [6, [[0, 1], [2, 3], [3, 4], [4, 2]]], "expected": -1}
+  ]
+}

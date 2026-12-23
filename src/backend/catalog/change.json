@@ -1,0 +1,39 @@
+{
+  "title": "Change",
+  "difficulty": "Medium",
+  "topics": [
+    "Dynamic programming"
+  ],
+  "summary": "You get the values of the coins that exist, and an amount. Return the smallest possible number of coins that add up to exactly that amount, as a list in ascending order. Each coin can be used as often as you like.\n\nFor the amount 0, return an empty list. If the amount cannot be reached, or is negative, return `None` (`null` in JavaScript and TypeScript). No test has more than one best answer.",
+  "link": "https://github.com/exercism/problem-specifications/tree/main/exercises/change",
+  "credit": "Adapted from the Exercism exercise \"change\", MIT License, Copyright (c) 2014, 2019, 2021 Exercism.",
+  "signature": {
+    "name": "fewest_coins",
+    "params": [
+      {
+        "name": "coins",
+        "type": "list[int]"
+      },
+      {
+        "name": "amount",
+        "type": "int"
+      }
+    ],
+    "returns": "list[int] | None"
+  },
+  "tests": [
+    {"args": [[1, 5, 10, 25], 1], "expected": [1]},
+    {"args": [[1, 5, 10, 25, 100], 25], "expected": [25]},
+    {"args": [[1, 5, 10, 25, 100], 15], "expected": [5, 10]},
+    {"args": [[1, 4, 15, 20, 50], 23], "expected": [4, 4, 15]},
+    {"args": [[1, 5, 10, 21, 25], 63], "expected": [21, 21, 21]},
+    {"args": [[1, 2, 5, 10, 20, 50, 100], 999], "expected": [2, 2, 5, 20, 20, 50, 100, 100, 100, 100, 100, 100, 100, 100, 100]},
+    {"args": [[2, 5, 10, 20, 50], 21], "expected": [2, 2, 2, 5, 10]},
+    {"args": [[4, 5], 27], "expected": [4, 4, 4, 5, 5, 5]},
+    {"args": [[1, 10, 11], 20], "expected": [10, 10]},
+    {"args": [[1, 5, 10, 21, 25], 0], "expected": []},
+    {"args": [[5, 10], 3], "expected": null},
+    {"args": [[5, 10], 94], "expected": null},
+    {"args": [[1, 2, 5], -5], "expected": null}
+  ]
+}

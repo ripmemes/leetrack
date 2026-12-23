@@ -1,0 +1,51 @@
+{
+  "title": "Word search",
+  "difficulty": "Medium",
+  "topics": [
+    "Matrix",
+    "Strings"
+  ],
+  "summary": "You get a grid of letters, given as one text per row, and a list of words. Words can be hidden in a straight line in any direction: horizontally, vertically or diagonally, forwards or backwards.\n\nReturn an object with an entry for each word. Its value is `[[row, column], [row, column]]` with the positions of the first and last letter, or `None` (`null` in JavaScript and TypeScript) if the word is not in the grid. Rows and columns are counted from 1. No word appears more than once.",
+  "link": "https://github.com/exercism/problem-specifications/tree/main/exercises/word-search",
+  "credit": "Adapted from the Exercism exercise \"word-search\", MIT License, Copyright (c) 2014, 2019, 2021 Exercism.",
+  "signature": {
+    "name": "find_words",
+    "params": [
+      {
+        "name": "grid",
+        "type": "list[str]"
+      },
+      {
+        "name": "words",
+        "type": "list[str]"
+      }
+    ],
+    "returns": "dict[str, list[list[int]] | None]"
+  },
+  "tests": [
+    {"args": [["jefblpepre"], ["clojure"]], "expected": {"clojure": null}},
+    {"args": [["clojurermt"], ["clojure"]], "expected": {"clojure": [[1, 1], [1, 7]]}},
+    {"args": [["mtclojurer"], ["clojure"]], "expected": {"clojure": [[1, 3], [1, 9]]}},
+    {"args": [["coffeelplx"], ["coffee"]], "expected": {"coffee": [[1, 1], [1, 6]]}},
+    {"args": [["xcoffeezlp"], ["coffee"]], "expected": {"coffee": [[1, 2], [1, 7]]}},
+    {"args": [["jefblpepre", "tclojurerm"], ["clojure"]], "expected": {"clojure": [[2, 2], [2, 8]]}},
+    {"args": [["camdcimgtc", "jefblpepre", "clojurermt"], ["clojure"]], "expected": {"clojure": [[3, 1], [3, 7]]}},
+    {"args": [["jefblpepre", "camdcimgtc", "oivokprjsm", "pbwasqroua", "rixilelhrs", "wolcqlirpc", "screeaumgr", "alxhpburyi", "jalaycalmp", "clojurermt"], ["clojure"]], "expected": {"clojure": [[10, 1], [10, 7]]}},
+    {"args": [["jefblpepre", "camdcimgtc", "oivokprjsm", "pbwasqroua", "rixilelhrs", "wolcqlirpc", "screeaumgr", "alxhpburyi", "clojurermt", "jalaycalmp"], ["clojure"]], "expected": {"clojure": [[9, 1], [9, 7]]}},
+    {"args": [["jefblpepre", "camdcimgtc", "oivokprjsm", "pbwasqroua", "rixilelhrs", "wolcqlirpc", "fortranftw", "alxhpburyi", "clojurermt", "jalaycalmp"], ["fortran"]], "expected": {"fortran": [[7, 1], [7, 7]]}},
+    {"args": [["jefblpepre", "camdcimgtc", "oivokprjsm", "pbwasqroua", "rixilelhrs", "wolcqlirpc", "fortranftw", "alxhpburyi", "jalaycalmp", "clojurermt"], ["fortran", "clojure"]], "expected": {"clojure": [[10, 1], [10, 7]], "fortran": [[7, 1], [7, 7]]}},
+    {"args": [["rixilelhrs"], ["elixir"]], "expected": {"elixir": [[1, 6], [1, 1]]}},
+    {"args": [["jefblpepre", "camdcimgtc", "oivokprjsm", "pbwasqroua", "rixilelhrs", "wolcqlirpc", "screeaumgr", "alxhpburyi", "jalaycalmp", "clojurermt"], ["elixir", "clojure"]], "expected": {"clojure": [[10, 1], [10, 7]], "elixir": [[5, 6], [5, 1]]}},
+    {"args": [["jefblpepre", "camdcimgtc", "oivokprjsm", "pbwasqroua", "rixilelhrs", "wolcqlirpc", "screeaumgr", "alxhpburyi", "jalaycalmp", "clojurermt"], ["clojure", "elixir", "ecmascript"]], "expected": {"clojure": [[10, 1], [10, 7]], "elixir": [[5, 6], [5, 1]], "ecmascript": [[1, 10], [10, 10]]}},
+    {"args": [["jefblpepre", "camdcimgtc", "oivokprjsm", "pbwasqroua", "rixilelhrs", "wolcqlirpc", "screeaumgr", "alxhpburyi", "jalaycalmp", "clojurermt"], ["clojure", "elixir", "ecmascript", "rust"]], "expected": {"clojure": [[10, 1], [10, 7]], "elixir": [[5, 6], [5, 1]], "ecmascript": [[1, 10], [10, 10]], "rust": [[5, 9], [2, 9]]}},
+    {"args": [["jefblpepre", "camdcimgtc", "oivokprjsm", "pbwasqroua", "rixilelhrs", "wolcqlirpc", "screeaumgr", "alxhpburyi", "jalaycalmp", "clojurermt"], ["clojure", "elixir", "ecmascript", "rust", "java"]], "expected": {"clojure": [[10, 1], [10, 7]], "elixir": [[5, 6], [5, 1]], "ecmascript": [[1, 10], [10, 10]], "rust": [[5, 9], [2, 9]], "java": [[1, 1], [4, 4]]}},
+    {"args": [["jefblpepre", "camdcimgtc", "oivokprjsm", "pbwasqroua", "rixilelhrs", "wolcqlirpc", "screeaumgr", "alxhpburyi", "jalaycalmp", "clojurermt"], ["clojure", "elixir", "ecmascript", "rust", "java", "lua"]], "expected": {"clojure": [[10, 1], [10, 7]], "elixir": [[5, 6], [5, 1]], "ecmascript": [[1, 10], [10, 10]], "rust": [[5, 9], [2, 9]], "java": [[1, 1], [4, 4]], "lua": [[9, 8], [7, 6]]}},
+    {"args": [["jefblpepre", "camdcimgtc", "oivokprjsm", "pbwasqroua", "rixilelhrs", "wolcqlirpc", "screeaumgr", "alxhpburyi", "jalaycalmp", "clojurermt"], ["clojure", "elixir", "ecmascript", "rust", "java", "lua", "lisp"]], "expected": {"clojure": [[10, 1], [10, 7]], "elixir": [[5, 6], [5, 1]], "ecmascript": [[1, 10], [10, 10]], "rust": [[5, 9], [2, 9]], "java": [[1, 1], [4, 4]], "lua": [[9, 8], [7, 6]], "lisp": [[6, 3], [3, 6]]}},
+    {"args": [["jefblpepre", "camdcimgtc", "oivokprjsm", "pbwasqroua", "rixilelhrs", "wolcqlirpc", "screeaumgr", "alxhpburyi", "jalaycalmp", "clojurermt"], ["clojure", "elixir", "ecmascript", "rust", "java", "lua", "lisp", "ruby"]], "expected": {"clojure": [[10, 1], [10, 7]], "elixir": [[5, 6], [5, 1]], "ecmascript": [[1, 10], [10, 10]], "rust": [[5, 9], [2, 9]], "java": [[1, 1], [4, 4]], "lua": [[9, 8], [7, 6]], "lisp": [[6, 3], [3, 6]], "ruby": [[6, 8], [9, 5]]}},
+    {"args": [["jefblpepre", "camdcimgtc", "oivokprjsm", "pbwasqroua", "rixilelhrs", "wolcqlirpc", "screeaumgr", "alxhpburyi", "jalaycalmp", "clojurermt"], ["clojure", "elixir", "ecmascript", "rust", "java", "lua", "lisp", "ruby", "haskell"]], "expected": {"clojure": [[10, 1], [10, 7]], "elixir": [[5, 6], [5, 1]], "ecmascript": [[1, 10], [10, 10]], "rust": [[5, 9], [2, 9]], "java": [[1, 1], [4, 4]], "lua": [[9, 8], [7, 6]], "lisp": [[6, 3], [3, 6]], "ruby": [[6, 8], [9, 5]], "haskell": null}},
+    {"args": [["abc", "def"], ["aef", "ced", "abf", "cbd"]], "expected": {"aef": null, "ced": null, "abf": null, "cbd": null}},
+    {"args": [["abceli", "xirdfg"], ["elixir"]], "expected": {"elixir": null}},
+    {"args": [["silabcdefp"], ["lisp"]], "expected": {"lisp": null}},
+    {"args": [["s", "u", "r", "a", "b", "c", "t"], ["rust"]], "expected": {"rust": null}}
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "title": "Binary search",
+  "difficulty": "Easy",
+  "topics": [
+    "Arrays",
+    "Search"
+  ],
+  "summary": "You get a list of different whole numbers in ascending order, and a value. Return the position of the value, counted from 0, or -1 if the list does not contain it.\n\nInstead of looking at every number, compare the value with the middle of the part you still have to search. Each comparison rules out half of it.",
+  "link": "https://github.com/exercism/problem-specifications/tree/main/exercises/binary-search",
+  "credit": "Adapted from the Exercism exercise \"binary-search\", MIT License, Copyright (c) 2014, 2019, 2021 Exercism.",
+  "signature": {
+    "name": "binary_search",
+    "params": [
+      {
+        "name": "items",
+        "type": "list[int]"
+      },
+      {
+        "name": "value",
+        "type": "int"
+      }
+    ],
+    "returns": "int"
+  },
+  "tests": [
+    {"args": [[6], 6], "expected": 0},
+    {"args": [[1, 3, 4, 6, 8, 9, 11], 6], "expected": 3},
+    {"args": [[1, 3, 4, 6, 8, 9, 11], 1], "expected": 0},
+    {"args": [[1, 3, 4, 6, 8, 9, 11], 11], "expected": 6},
+    {"args": [[1, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 634], 144], "expected": 9},
+    {"args": [[1, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377], 21], "expected": 5},
+    {"args": [[1, 3, 4, 6, 8, 9, 11], 7], "expected": -1},
+    {"args": [[1, 3, 4, 6, 8, 9, 11], 0], "expected": -1},
+    {"args": [[1, 3, 4, 6, 8, 9, 11], 13], "expected": -1},
+    {"args": [[], 1], "expected": -1},
+    {"args": [[1, 2], 0], "expected": -1}
+  ]
+}

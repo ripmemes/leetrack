@@ -1,0 +1,43 @@
+{
+  "title": "Matching brackets",
+  "difficulty": "Easy",
+  "topics": [
+    "Stack",
+    "Strings"
+  ],
+  "summary": "You get a text that may contain round `()`, square `[]` and curly `{}` brackets. Return whether every bracket is closed by one of the same kind, and in the right order. Ignore all other characters.\n\nA text without brackets counts as correct.",
+  "link": "https://github.com/exercism/problem-specifications/tree/main/exercises/matching-brackets",
+  "credit": "Adapted from the Exercism exercise \"matching-brackets\", MIT License, Copyright (c) 2014, 2019, 2021 Exercism.",
+  "signature": {
+    "name": "is_paired",
+    "params": [
+      {
+        "name": "text",
+        "type": "str"
+      }
+    ],
+    "returns": "bool"
+  },
+  "tests": [
+    {"args": ["[]"], "expected": true},
+    {"args": [""], "expected": true},
+    {"args": ["[["], "expected": false},
+    {"args": ["}{"], "expected": false},
+    {"args": ["{]"], "expected": false},
+    {"args": ["{ }"], "expected": true},
+    {"args": ["{[])"], "expected": false},
+    {"args": ["{[]}"], "expected": true},
+    {"args": ["{}[]"], "expected": true},
+    {"args": ["([{}({}[])])"], "expected": true},
+    {"args": ["{[)][]}"], "expected": false},
+    {"args": ["([{])"], "expected": false},
+    {"args": ["[({]})"], "expected": false},
+    {"args": ["[({}])"], "expected": false},
+    {"args": ["{}["], "expected": false},
+    {"args": ["[]]"], "expected": false},
+    {"args": [")()"], "expected": false},
+    {"args": ["{)()"], "expected": false},
+    {"args": ["(((185 + 223.85) * 15) - 543)/2"], "expected": true},
+    {"args": ["\\left(\\begin{array}{cc} \\frac{1}{3} & x\\\\ \\mathrm{e}^{x} &... x^2 \\end{array}\\right)"], "expected": true}
+  ]
+}

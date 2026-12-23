@@ -1,0 +1,34 @@
+{
+  "title": "Undo and redo",
+  "difficulty": "Easy",
+  "topics": [
+    "Stack",
+    "Strings"
+  ],
+  "summary": "A small text editor records what its user does. Each entry is one of these:\n\n- `\"type:<text>\"` adds the text to the end\n- `\"undo\"` takes back the latest entry that added text and is not undone yet\n- `\"redo\"` restores what was undone last\n\nTyping something new after an undo discards everything that could still be restored. An undo or redo with nothing to do is ignored.\n\nReturn the text after all entries.",
+  "link": null,
+  "credit": null,
+  "signature": {
+    "name": "final_text",
+    "params": [
+      {
+        "name": "entries",
+        "type": "list[str]"
+      }
+    ],
+    "returns": "str"
+  },
+  "tests": [
+    {"args": [["type:Hello", "type: world"]], "expected": "Hello world"},
+    {"args": [["type:a", "type:b", "undo"]], "expected": "a"},
+    {"args": [["type:a", "type:b", "undo", "redo"]], "expected": "ab"},
+    {"args": [["type:a", "undo", "type:b", "redo"]], "expected": "b"},
+    {"args": [["type:a", "type:b", "type:c", "undo", "undo", "redo"]], "expected": "ab"},
+    {"args": [["undo", "redo", "type:x"]], "expected": "x"},
+    {"args": [["type:a", "undo", "undo", "redo", "redo"]], "expected": "a"},
+    {"args": [["type:undo", "type: redo", "undo"]], "expected": "undo"},
+    {"args": [["type:", "type:a", "undo", "undo", "redo", "redo"]], "expected": "a"},
+    {"args": [["type:a:b", "type:c", "undo", "type:d", "undo", "redo"]], "expected": "a:bd"},
+    {"args": [[]], "expected": ""}
+  ]
+}

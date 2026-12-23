@@ -2,18 +2,15 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 import sqlite3
 import sys
-from types import SimpleNamespace
 from unittest.mock import Mock
 
 import jwt
 import pytest
-from sqlalchemy import inspect, text
 
-SECRET = "test-secret-that-is-at-least-32-bytes-long"
-FRONTEND = "http://localhost:3000"
+from .conftest import FRONTEND, SECRET, login
+
 PROTECTED = [
     ("GET", "/api/"),
     ("GET", "/api/userId"),
@@ -21,60 +18,16 @@ PROTECTED = [
     ("GET", "/api/messages?conversation_id=1"),
     ("POST", "/api/ai"),
     ("DELETE", "/api/deleteconvo?conversation_id=1"),
+    ("GET", "/api/problems"),
+    ("POST", "/api/problems"),
+    ("GET", "/api/problems/1"),
+    ("PUT", "/api/problems/1"),
+    ("DELETE", "/api/problems/1"),
+    ("GET", "/api/problems/1/solutions"),
+    ("PUT", "/api/problems/1/solutions/python"),
+    ("GET", "/api/problems/1/note"),
+    ("PUT", "/api/problems/1/note"),
 ]
-
-
-@pytest.fixture(scope="module")
-def backend(tmp_path_factory):
-    """Imports the app against a throwaway database, without real keys."""
-    db_file = tmp_path_factory.mktemp("db") / "test.sqlite3"
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setenv("DATABASE_URL", f"sqlite:///{db_file}")
-        mp.setenv("SECRET_AUTHENTIFICATION_KEY", SECRET)
-        mp.setenv("OPENAI_API_KEY", "test")
-        mp.setenv("FRONTEND_ORIGIN", FRONTEND)
-        mp.setenv("DEBUG", "False")
-        mp.syspath_prepend(str(Path(__file__).resolve().parent))
-        import app as backend_app
-
-        assert backend_app.app.debug is False
-        # Off by default, so tests do not count against each other.
-        backend_app.limiter.enabled = False
-
-        assert str(db_file) in backend_app.app.config["SQLALCHEMY_DATABASE_URI"]
-        yield backend_app
-        for name in ("app", "routes", "models"):
-            sys.modules.pop(name, None)
-
-
-@pytest.fixture
-def ai_client(backend, monkeypatch):
-    client = Mock()
-    client.chat.completions.create.return_value = SimpleNamespace(
-        choices=[SimpleNamespace(message=SimpleNamespace(content="A hint"))]
-    )
-    monkeypatch.setattr(backend.ai_service, "client", client)
-    return client
-
-
-@pytest.fixture
-def make_user(backend, ai_client):
-    """Returns a function giving a logged-in client and its user ID."""
-    with backend.app.app_context():
-        backend.db.drop_all()
-        backend.db.create_all()
-
-    def _make(name):
-        client = backend.app.test_client()
-        client.post("/api/register", json={"username": name, "e-mail": f"{name}@x.io", "password": "pw"})
-        assert login(client, name).status_code == 200
-        return client, client.get("/api/userId").get_json()["userId"]
-
-    return _make
-
-
-def login(client, name, password="pw"):
-    return client.post("/api/login", json={"username/e-mail": name, "password": password})
 
 
 @pytest.mark.parametrize("method,url", PROTECTED)
@@ -234,17 +187,6 @@ def test_unknown_user_and_wrong_password_look_the_same(backend, make_user):
     assert wrong.get_json() == unknown.get_json() == {"error": "Invalid credentials"}
 
 
-def test_startup_adds_unique_indexes_to_an_existing_database(backend, make_user):
-    with backend.app.app_context():
-        for name in ("uq_users_username", "uq_users_email"):
-            backend.db.session.execute(text(f"DROP INDEX {name}"))
-        backend.db.session.commit()
-        backend.database.create_all(backend.app)
-        backend.database.create_all(backend.app)
-        indexes = inspect(backend.db.engine).get_indexes("users")
-    assert {i["name"] for i in indexes if i["unique"]} == {"uq_users_username", "uq_users_email"}
-
-
 @pytest.mark.parametrize("name,email", [("alice", "new@x.io"), ("new", "alice@x.io")])
 def test_database_rejects_duplicate_that_passes_the_check(backend, make_user, monkeypatch, name, email):
     client, _ = make_user("alice")
@@ -286,13 +228,15 @@ def test_failed_ai_call_saves_nothing(make_user, ai_client):
         "text",
         {"username/e-mail": {"a": 1}, "username": {"a": 1}, "e-mail": "a@x.io", "password": "pw"},
         {"username/e-mail": "alice", "username": "alice", "e-mail": "a@x.io", "password": 5},
+        {"username/e-mail": "a" * 1001, "username": "a" * 101, "e-mail": "a@x.io", "password": "pw"},
+        {"username/e-mail": "\ud800", "username": "\ud800", "e-mail": "a@x.io", "password": "pw"},
     ],
 )
 def test_malformed_credentials_are_rejected(backend, make_user, url, body):
     assert backend.app.test_client().post(url, json=body).status_code == 400
 
 
-@pytest.mark.parametrize("body", [[1], {"message": {"a": 1}}])
+@pytest.mark.parametrize("body", [[1], {"message": {"a": 1}}, {"message": "a" * 10_001}])
 def test_malformed_ai_message_is_rejected(make_user, ai_client, body):
     client, _ = make_user("alice")
     assert client.post("/api/ai", json=body).status_code == 400

@@ -1,0 +1,34 @@
+{
+  "title": "Room in use",
+  "difficulty": "Medium",
+  "topics": [
+    "Intervals",
+    "Sorting"
+  ],
+  "summary": "You get the bookings of a meeting room for one day. Each is `[start, end]`, in minutes after midnight, and the end is later than the start. Bookings are in no particular order and may overlap, because colleagues share the room.\n\nReturn for how many minutes the room is in use. Count minutes with several bookings only once.",
+  "link": null,
+  "credit": null,
+  "signature": {
+    "name": "minutes_in_use",
+    "params": [
+      {
+        "name": "bookings",
+        "type": "list[list[int]]"
+      }
+    ],
+    "returns": "int"
+  },
+  "tests": [
+    {"args": [[[540, 600], [660, 720]]], "expected": 120},
+    {"args": [[[540, 600], [570, 660]]], "expected": 120},
+    {"args": [[]], "expected": 0},
+    {"args": [[[540, 600]]], "expected": 60},
+    {"args": [[[540, 600], [600, 660]]], "expected": 120},
+    {"args": [[[540, 720], [570, 600]]], "expected": 180},
+    {"args": [[[900, 960], [540, 600], [590, 610]]], "expected": 130},
+    {"args": [[[540, 600], [540, 600], [540, 600]]], "expected": 60},
+    {"args": [[[0, 1440], [60, 120]]], "expected": 1440},
+    {"args": [[[480, 700], [500, 520], [690, 710], [720, 730]]], "expected": 240},
+    {"args": [[[10, 20], [15, 25], [24, 30], [31, 32]]], "expected": 21}
+  ]
+}

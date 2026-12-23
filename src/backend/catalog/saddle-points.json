@@ -1,0 +1,31 @@
+{
+  "title": "Saddle points",
+  "difficulty": "Easy",
+  "topics": [
+    "Matrix"
+  ],
+  "summary": "You get a grid of tree heights. A good place for a tree house is a tree that is at least as tall as every tree in its row, and at most as tall as every tree in its column.\n\nReturn the positions of all such trees as `[row, column]`. Rows and columns are counted from 1. Order the positions by row, then by column.",
+  "link": "https://github.com/exercism/problem-specifications/tree/main/exercises/saddle-points",
+  "credit": "Adapted from the Exercism exercise \"saddle-points\", MIT License, Copyright (c) 2014, 2019, 2021 Exercism.",
+  "signature": {
+    "name": "saddle_points",
+    "params": [
+      {
+        "name": "heights",
+        "type": "list[list[int]]"
+      }
+    ],
+    "returns": "list[list[int]]"
+  },
+  "tests": [
+    {"args": [[[9, 8, 7], [5, 3, 2], [6, 6, 7]]], "expected": [[2, 1]]},
+    {"args": [[[]]], "expected": []},
+    {"args": [[[1, 2, 3], [3, 1, 2], [2, 3, 1]]], "expected": []},
+    {"args": [[[4, 5, 4], [3, 5, 5], [1, 5, 4]]], "expected": [[1, 2], [2, 2], [3, 2]]},
+    {"args": [[[6, 7, 8], [5, 5, 5], [7, 5, 6]]], "expected": [[2, 1], [2, 2], [2, 3]]},
+    {"args": [[[8, 7, 9], [6, 7, 6], [3, 2, 5]]], "expected": [[3, 3]]},
+    {"args": [[[3, 1, 3], [3, 2, 4]]], "expected": [[1, 1], [1, 3]]},
+    {"args": [[[2], [1], [4], [1]]], "expected": [[2, 1], [4, 1]]},
+    {"args": [[[2, 5, 3, 5]]], "expected": [[1, 2], [1, 4]]}
+  ]
+}

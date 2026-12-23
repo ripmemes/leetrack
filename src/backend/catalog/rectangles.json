@@ -1,0 +1,36 @@
+{
+  "title": "Rectangles",
+  "difficulty": "Medium",
+  "topics": [
+    "Matrix"
+  ],
+  "summary": "You get a drawing made of text, one text per row. Return how many rectangles it contains.\n\nThe corners of a rectangle are `+`. Its horizontal sides consist of `-` and `+`, its vertical sides of `|` and `+`. Rectangles may overlap or share sides, and all of them count. All rows have the same length.",
+  "link": "https://github.com/exercism/problem-specifications/tree/main/exercises/rectangles",
+  "credit": "Adapted from the Exercism exercise \"rectangles\", MIT License, Copyright (c) 2014, 2019, 2021 Exercism.",
+  "signature": {
+    "name": "count_rectangles",
+    "params": [
+      {
+        "name": "rows",
+        "type": "list[str]"
+      }
+    ],
+    "returns": "int"
+  },
+  "tests": [
+    {"args": [[]], "expected": 0},
+    {"args": [[""]], "expected": 0},
+    {"args": [[" "]], "expected": 0},
+    {"args": [["+-+", "| |", "+-+"]], "expected": 1},
+    {"args": [["  +-+", "  | |", "+-+-+", "| |  ", "+-+  "]], "expected": 2},
+    {"args": [["  +-+", "  | |", "+-+-+", "| | |", "+-+-+"]], "expected": 5},
+    {"args": [["+--+", "+--+"]], "expected": 1},
+    {"args": [["++", "||", "++"]], "expected": 1},
+    {"args": [["++", "++"]], "expected": 1},
+    {"args": [["  +-+", "    |", "+-+-+", "| | -", "+-+-+"]], "expected": 1},
+    {"args": [["+------+----+", "|      |    |", "+---+--+    |", "|   |       |", "+---+-------+"]], "expected": 3},
+    {"args": [["+------+----+", "|      |    |", "+------+    |", "|   |       |", "+---+-------+"]], "expected": 2},
+    {"args": [["+---+--+----+", "|   +--+----+", "+---+--+    |", "|   +--+----+", "+---+--+--+-+", "+---+--+--+-+", "+------+  | |", "          +-+"]], "expected": 60},
+    {"args": [["+-+ +-+", "| | | |", "+-+-+-+", "  | |  ", "+-+-+-+", "| | | |", "+-+ +-+"]], "expected": 5}
+  ]
+}

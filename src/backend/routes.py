@@ -3,12 +3,24 @@ from typing import Any, Callable
 from flask import Flask, Response, jsonify, request
 from flask_limiter import Limiter, RateLimitExceeded
 import jwt
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from services.ai_service import AiTutorService
 from services.auth_service import TOKEN_LIFETIME, AuthService
 from services.conversation_service import ConversationService
+from services.problem_service import (
+    LANGUAGES,
+    MAX_CODE,
+    MAX_NOTE,
+    LimitReached,
+    ProblemService,
+    is_valid_text,
+)
 
 AUTH_COOKIE = "access_token"
+MAX_CREDENTIAL = 100  # characters in a username or e-mail address
+MAX_PASSWORD = 1000
+MAX_MESSAGE = 10_000
 
 
 def json_object() -> dict[str, Any]:
@@ -17,9 +29,9 @@ def json_object() -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def is_text(*values: Any) -> bool:
-    """Tells whether all values are non-empty strings."""
-    return all(isinstance(value, str) and value for value in values)
+def is_text(*values: Any, limit: int) -> bool:
+    """Tells whether all values are non-empty strings of at most limit characters."""
+    return all(is_valid_text(value, limit) and value for value in values)
 
 
 class Routes:
@@ -31,6 +43,7 @@ class Routes:
         auth_service: AuthService,
         conversation_service: ConversationService,
         ai_service: AiTutorService,
+        problem_service: ProblemService,
         limiter: Limiter,
     ) -> None:
         """Injects domain services and registers routes."""
@@ -38,6 +51,7 @@ class Routes:
         self.auth_service = auth_service
         self.conversation_service = conversation_service
         self.ai_service = ai_service
+        self.problem_service = problem_service
         self.limiter = limiter
         self._register_routes()
 
@@ -66,6 +80,10 @@ class Routes:
         def rate_limited(_: RateLimitExceeded) -> tuple[dict[str, str], int]:
             return {"error": "Too many requests. Please try again later."}, 429
 
+        @self.app.errorhandler(RequestEntityTooLarge)
+        def too_large(_: RequestEntityTooLarge) -> tuple[dict[str, str], int]:
+            return {"error": "The request is too large"}, 413
+
         @self.app.route("/api/register", methods=["POST"])
         @self.limiter.limit("5 per hour")
         def register() -> tuple[dict[str, str], int]:
@@ -74,8 +92,11 @@ class Routes:
             email = data.get("e-mail")
             password = data.get("password")
 
-            if not is_text(username, email, password):
-                return {"error": "All fields are required"}, 400
+            if not (is_text(username, email, limit=MAX_CREDENTIAL) and is_text(password, limit=MAX_PASSWORD)):
+                return {"error": (
+                    f"All fields are required. Username and e-mail can have {MAX_CREDENTIAL} characters, "
+                    f"the password {MAX_PASSWORD}."
+                )}, 400
 
             try:
                 self.auth_service.register_user(username, email, password)
@@ -91,7 +112,7 @@ class Routes:
             identifier = data.get("username/e-mail")
             password = data.get("password")
 
-            if not is_text(identifier, password):
+            if not is_text(identifier, password, limit=MAX_PASSWORD):
                 return {"error": "Missing credentials"}, 400
 
             try:
@@ -154,8 +175,13 @@ class Routes:
             message = data.get("message")
             convo_id = request.args.get("convoId", type=int)
 
-            if not is_text(message):
-                return jsonify({"error": "message is required"}), 400
+            if not is_text(message, limit=MAX_MESSAGE):
+                return jsonify({"error": f"message must have 1 to {MAX_MESSAGE} characters"}), 400
+            if problem_id is not None:
+                if type(problem_id) is not int:
+                    return jsonify({"error": "problem_id must be a number"}), 400
+                if not self.problem_service.get_visible(problem_id, request.user_id):
+                    return problem_not_found()
 
             reply, convo_id = self.ai_service.chat(
                 user_id=request.user_id,
@@ -178,3 +204,92 @@ class Routes:
                 return {"error": "Conversation not found!"}, 404
 
             return {"message": "Conversation deleted successfully"}, 200
+
+        def problem_not_found() -> tuple[dict[str, str], int]:
+            # The same answer for missing problems and those of other users.
+            return {"error": "Problem not found"}, 404
+
+        @self.app.get("/api/problems")
+        @self.token_required
+        def problems() -> Any:
+            """Lists the catalog and the user's private problems."""
+            return jsonify(self.problem_service.list_problems(request.user_id))
+
+        @self.app.post("/api/problems")
+        @self.token_required
+        def create_problem() -> tuple[Any, int]:
+            """Creates a private problem."""
+            try:
+                problem = self.problem_service.create_problem(request.user_id, json_object())
+            except ValueError as e:
+                return {"error": str(e)}, 400
+            except LimitReached as e:
+                return {"error": str(e)}, 409
+            return self.problem_service.describe(problem), 201
+
+        @self.app.get("/api/problems/<int:problem_id>")
+        @self.token_required
+        def problem(problem_id: int) -> Any:
+            found = self.problem_service.get_visible(problem_id, request.user_id)
+            return self.problem_service.describe(found) if found else problem_not_found()
+
+        @self.app.put("/api/problems/<int:problem_id>")
+        @self.token_required
+        def update_problem(problem_id: int) -> Any:
+            """Replaces a private problem."""
+            try:
+                updated = self.problem_service.update_problem(problem_id, request.user_id, json_object())
+            except ValueError as e:
+                return {"error": str(e)}, 400
+            return self.problem_service.describe(updated) if updated else problem_not_found()
+
+        @self.app.delete("/api/problems/<int:problem_id>")
+        @self.token_required
+        def delete_problem(problem_id: int) -> Any:
+            """Deletes a private problem and everything the user saved for it."""
+            if not self.problem_service.delete_problem(problem_id, request.user_id):
+                return problem_not_found()
+            return {"message": "Problem deleted successfully"}
+
+        @self.app.get("/api/problems/<int:problem_id>/solutions")
+        @self.token_required
+        def solutions(problem_id: int) -> Any:
+            if not self.problem_service.get_visible(problem_id, request.user_id):
+                return problem_not_found()
+            return self.problem_service.get_solutions(problem_id, request.user_id)
+
+        @self.app.put("/api/problems/<int:problem_id>/solutions/<language>")
+        @self.token_required
+        def save_solution(problem_id: int, language: str) -> Any:
+            data = json_object()
+            code, solved = data.get("code"), data.get("solved")
+            if language not in LANGUAGES:
+                return {"error": "language must be one of " + ", ".join(LANGUAGES)}, 400
+            if not is_valid_text(code, MAX_CODE):
+                return {"error": f"code must be text of at most {MAX_CODE} characters"}, 400
+            if solved is not None and not isinstance(solved, bool):
+                return {"error": "solved must be true or false"}, 400
+            if not self.problem_service.get_visible(problem_id, request.user_id):
+                return problem_not_found()
+            return {
+                "updated_at": self.problem_service.save_solution(
+                    problem_id, request.user_id, language, code, solved
+                )
+            }
+
+        @self.app.get("/api/problems/<int:problem_id>/note")
+        @self.token_required
+        def note(problem_id: int) -> Any:
+            if not self.problem_service.get_visible(problem_id, request.user_id):
+                return problem_not_found()
+            return self.problem_service.get_note(problem_id, request.user_id)
+
+        @self.app.put("/api/problems/<int:problem_id>/note")
+        @self.token_required
+        def save_note(problem_id: int) -> Any:
+            content = json_object().get("content")
+            if not is_valid_text(content, MAX_NOTE):
+                return {"error": f"content must be text of at most {MAX_NOTE} characters"}, 400
+            if not self.problem_service.get_visible(problem_id, request.user_id):
+                return problem_not_found()
+            return {"updated_at": self.problem_service.save_note(problem_id, request.user_id, content)}

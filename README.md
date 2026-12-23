@@ -1,6 +1,6 @@
 # Leetrack (WIP)
 
-A coding practice workbench with an AI tutor, built with Flask, React (Vite) and Tailwind CSS. The pages exist with sample problems; the problem catalog, editor and notes are still being built.
+A coding practice workbench with an AI tutor, built with Flask, React (Vite) and Tailwind CSS. The API for problems, solutions and notes exists; the pages still show sample problems, and the editor is still being built.
 
 ---
 
@@ -15,16 +15,22 @@ source .venv/bin/activate  # Windows: .venv\Scripts\Activate.ps1
 # Install dependencies
 pip install -r requirements.txt
 
+# After creating .env (see below): create the tables and import the problem catalog
+python3 src/backend/manage.py db upgrade
+python3 src/backend/manage.py import-catalog
+
 # Start backend server (runs on http://localhost:5000)
 python3 src/backend/app.py
 ```
+
+Run both `manage.py` commands again after an update. Back up the database first.
 
 Create a `.env` file in the root directory:
 ```env
 OPENAI_API_KEY=your_groq_or_openai_api_key
 SECRET_AUTHENTIFICATION_KEY=your_jwt_secret
 AI_MODEL=openai/gpt-oss-20b
-DATABASE_URL=sqlite:///Users.sqlite3
+DATABASE_URL=sqlite:///leetrack.sqlite3
 FRONTEND_ORIGIN=http://localhost:3000
 DEBUG=False
 ```
@@ -34,7 +40,7 @@ DEBUG=False
 | `OPENAI_API_KEY` | Groq API key, used by the AI tutor | none, required |
 | `AI_MODEL` | Groq model for the AI tutor. It must be available to your API key; `GET https://api.groq.com/openai/v1/models` lists those that are. | `openai/gpt-oss-20b` |
 | `SECRET_AUTHENTIFICATION_KEY` | Signs the login tokens | none, required |
-| `DATABASE_URL` | SQLAlchemy database URL | none, required |
+| `DATABASE_URL` | SQLite database URL. A relative path starts in `instance/`. Databases from before the problem catalog do not work; use a new file. | none, required |
 | `FRONTEND_ORIGIN` | The only origin allowed to call the API from a browser | `http://localhost:3000` |
 | `DEBUG` | `True` turns on Flask's debugger and drops the `Secure` flag from the login cookie. Local development only. | `False` |
 
@@ -52,6 +58,9 @@ Open the app at `http://localhost:3000`, not `127.0.0.1`, or the login cookie is
 # Backend tests
 pip install pytest
 python -m pytest src/backend
+
+# After changing models.py: write a migration, check it, then run "db upgrade"
+python src/backend/manage.py db migrate -m "describe the change"
 ```
 
 ---
@@ -59,6 +68,7 @@ python -m pytest src/backend
 ## Key Features
 
 - **Authentication**: Argon2 password hashing. The login token is a JWT, valid for one hour, stored in an `HttpOnly`, `SameSite=Strict` cookie.
+- **Problem Catalog**: 20 problems, stored as JSON in `src/backend/catalog/`. You can add up to 100 private problems, visible only to you.
 - **AI Algorithm Tutor**: Chat that gives hints and explanations. Replies containing code blocks are withheld.
 - **Light and Dark Theme**: Follows the system until you choose one. The design rules are in [STYLE.md](STYLE.md).
 - **Rate Limiting**: Flask-Limiter, counting in memory, so limits reset on restart and apply per server process.
@@ -67,6 +77,7 @@ python -m pytest src/backend
 
 ## Third Parties
 
+- 15 catalog problems are adapted from [Exercism's problem-specifications](https://github.com/exercism/problem-specifications), under the [MIT License](src/backend/catalog/LICENSE-exercism.txt). Each problem names its source.
 - Chat messages are sent to [Groq](https://groq.com/), together with the earlier messages of the same conversation.
 
 ---
@@ -81,10 +92,28 @@ Routes marked *(login)* need the cookie set by `POST /api/login`. Browser reques
 - `POST /api/logout` — Clear the cookie
 - `GET /api/userId` — Current user ID *(login)*
 
+### Problems
+All need a login. Problems of other users answer 404, like missing ones.
+- `GET /api/problems` — Catalog and your private problems, with status `new`, `started` or `solved`
+- `GET /api/problems/<id>` — One problem with starter code and tests
+- `POST /api/problems`, `PUT /api/problems/<id>` — Create or replace a private problem (JSON: `title`, `link`, `summary`, `signature`, `tests`)
+- `DELETE /api/problems/<id>` — Delete a private problem with its solutions, note and conversations
+- `GET /api/problems/<id>/solutions` — Your solutions by language
+- `PUT /api/problems/<id>/solutions/<language>` — Save a solution in `python`, `javascript` or `typescript` (JSON: `code`, optional `solved`)
+- `GET`, `PUT /api/problems/<id>/note` — Read or save your note (JSON: `content`)
+
+A signature and its tests look like this. Types are `int`, `float`, `str`, `bool`, `list[T]`, `dict[str, T]` and `T | None`; names are written in snake_case.
+```json
+{
+  "signature": {"name": "add", "params": [{"name": "a", "type": "int"}, {"name": "b", "type": "int"}], "returns": "int"},
+  "tests": [{"args": [1, 2], "expected": 3}]
+}
+```
+
 ### AI Assistant
-- `POST /api/ai?convoId=<id>` — Send a message (JSON: `message`, `problem_id`). Without `convoId`, a new conversation starts; the reply returns its `conversation_id`. 10 per minute per user. *(login)*
+- `POST /api/ai?convoId=<id>` — Send a message (JSON: `message`, optional `problem_id`). Without `convoId`, a new conversation starts; the reply returns its `conversation_id`. 10 per minute per user. *(login)*
 - `GET /api/conversations` — List your conversations *(login)*
 - `GET /api/messages?conversation_id=<id>` — Conversation history *(login)*
 - `DELETE /api/deleteconvo?conversation_id=<id>` — Delete a conversation *(login)*
 
-A request over a limit gets status 429 and a JSON `error`.
+Errors are returned as a JSON `error`. Too many requests get status 429, and requests over 512 KB get 413.

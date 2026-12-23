@@ -1,0 +1,28 @@
+{
+  "title": "Spiral matrix",
+  "difficulty": "Medium",
+  "topics": [
+    "Matrix"
+  ],
+  "summary": "You get a size. Return a square grid with that many rows and columns, filled with the numbers 1, 2, 3 and so on in a spiral. Start in the top left corner, go right first, and turn clockwise towards the centre.\n\nFor size 0, return an empty list.",
+  "link": "https://github.com/exercism/problem-specifications/tree/main/exercises/spiral-matrix",
+  "credit": "Adapted from the Exercism exercise \"spiral-matrix\", MIT License, Copyright (c) 2014, 2019, 2021 Exercism.",
+  "signature": {
+    "name": "spiral_matrix",
+    "params": [
+      {
+        "name": "size",
+        "type": "int"
+      }
+    ],
+    "returns": "list[list[int]]"
+  },
+  "tests": [
+    {"args": [0], "expected": []},
+    {"args": [1], "expected": [[1]]},
+    {"args": [2], "expected": [[1, 2], [4, 3]]},
+    {"args": [3], "expected": [[1, 2, 3], [8, 9, 4], [7, 6, 5]]},
+    {"args": [4], "expected": [[1, 2, 3, 4], [12, 13, 14, 5], [11, 16, 15, 6], [10, 9, 8, 7]]},
+    {"args": [5], "expected": [[1, 2, 3, 4, 5], [16, 17, 18, 19, 6], [15, 24, 25, 20, 7], [14, 23, 22, 21, 8], [13, 12, 11, 10, 9]]}
+  ]
+}

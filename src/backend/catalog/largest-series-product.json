@@ -1,0 +1,42 @@
+{
+  "title": "Largest series product",
+  "difficulty": "Easy",
+  "topics": [
+    "Strings",
+    "Sliding window"
+  ],
+  "summary": "You get a text of digits and a span. Look at every run of neighbouring digits that is as long as the span, and multiply its digits. Return the largest product.\n\nFor example, with the digits `63915` and a span of 3, the largest product is 162, from 6 × 3 × 9.\n\nFor a span of 0, the product is 1. Return -1 if the span is negative or longer than the text, or if the text contains anything other than digits.",
+  "link": "https://github.com/exercism/problem-specifications/tree/main/exercises/largest-series-product",
+  "credit": "Adapted from the Exercism exercise \"largest-series-product\", MIT License, Copyright (c) 2014, 2019, 2021 Exercism.",
+  "signature": {
+    "name": "largest_product",
+    "params": [
+      {
+        "name": "digits",
+        "type": "str"
+      },
+      {
+        "name": "span",
+        "type": "int"
+      }
+    ],
+    "returns": "int"
+  },
+  "tests": [
+    {"args": ["29", 2], "expected": 18},
+    {"args": ["0123456789", 2], "expected": 72},
+    {"args": ["576802143", 2], "expected": 48},
+    {"args": ["0123456789", 3], "expected": 504},
+    {"args": ["1027839564", 3], "expected": 270},
+    {"args": ["0123456789", 5], "expected": 15120},
+    {"args": ["73167176531330624919225119674426574742355349194934", 6], "expected": 23520},
+    {"args": ["0000", 2], "expected": 0},
+    {"args": ["99099", 3], "expected": 0},
+    {"args": ["123", 4], "expected": -1},
+    {"args": ["", 0], "expected": 1},
+    {"args": ["123", 0], "expected": 1},
+    {"args": ["", 1], "expected": -1},
+    {"args": ["1234a5", 2], "expected": -1},
+    {"args": ["12345", -1], "expected": -1}
+  ]
+}
