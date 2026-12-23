@@ -1,6 +1,6 @@
 # Leetrack (WIP)
 
-A coding practice workbench with an AI tutor, built with Flask, React (Vite) and Tailwind CSS. You can browse the problem catalog, add your own problems and keep notes; the editor, test runner and tutor panel are still being built.
+A coding practice workbench with an AI tutor, built with Flask, React (Vite) and Tailwind CSS. You can browse the problem catalog, add your own problems, write solutions with linting and type checks, and keep notes; the test runner and tutor panel are still being built.
 
 ---
 
@@ -52,7 +52,7 @@ npm start  # Runs on http://localhost:3000
 
 Open the app at `http://localhost:3000`, not `127.0.0.1`, or the login cookie is not sent.
 
-`npm test` runs the frontend tests and `npm run build` writes the production files to `build/`. Use Node 22.22.2 or newer on the 22 line, or 24.15 or newer.
+`npm test` runs the frontend tests and `npm run build` writes the production files to `build/`. Use Node 22.22.2 or newer on the 22 line, or 24.15 or newer. The development server can briefly use about 1 GB of memory when the editor first opens.
 
 ```bash
 # Backend tests
@@ -69,7 +69,8 @@ python src/backend/manage.py db migrate -m "describe the change"
 
 - **Authentication**: Argon2 password hashing. The login token is a JWT, valid for one hour, stored in an `HttpOnly`, `SameSite=Strict` cookie.
 - **Problem Catalog**: 20 problems, stored as JSON in `src/backend/catalog/`, with search and filters. You can add up to 100 private problems, visible only to you.
-- **Notes**: Markdown notes per problem, saved automatically. Unsaved text, also in the problem form, is kept in the browser until the server has it, so an expired login loses nothing.
+- **Editor**: Python, JavaScript and TypeScript with linting and type checks. They run in the browser and load when a language is opened. Solutions are saved automatically, one per problem and language.
+- **Notes**: Markdown notes per problem, saved automatically. Unsaved text, also code and the problem form, is kept in the browser until the server has it, so an expired login loses nothing.
 - **AI Algorithm Tutor**: Chat that gives hints and explanations. Replies containing code blocks are withheld.
 - **Light and Dark Theme**: Follows the system until you choose one. The design rules are in [STYLE.md](STYLE.md).
 - **Rate Limiting**: Flask-Limiter, counting in memory, so limits reset on restart and apply per server process.
@@ -79,6 +80,7 @@ python src/backend/manage.py db migrate -m "describe the change"
 ## Third Parties
 
 - 15 catalog problems are adapted from [Exercism's problem-specifications](https://github.com/exercism/problem-specifications), under the [MIT License](src/backend/catalog/LICENSE-exercism.txt). Each problem names its source.
+- The editor is [Monaco](https://github.com/microsoft/monaco-editor), which includes TypeScript's checks. Python is checked by [Ruff](https://github.com/astral-sh/ruff) and [basedpyright](https://github.com/DetachHead/basedpyright), JavaScript and TypeScript are linted by [Biome](https://github.com/biomejs/biome). All are served by the app itself.
 - Chat messages are sent to [Groq](https://groq.com/), together with the earlier messages of the same conversation.
 
 ---
