@@ -4,6 +4,7 @@ import { AppLayout, PublicLayout } from './frontend/components/Layouts.jsx';
 import { LoginForm, RegisterForm } from './frontend/components/Form';
 import Landing from './frontend/pages/Landing.jsx';
 import Problems from './frontend/pages/Problems.jsx';
+import ProblemForm from './frontend/pages/ProblemForm.jsx';
 import Workbench from './frontend/pages/Workbench.jsx';
 import { API_URL } from './frontend/api.js';
 
@@ -54,7 +55,9 @@ function App() {
                 </Route>
                 <Route element={privateElement}>
                     <Route path='/problems' element={<Problems userId={userId} />} />
-                    <Route path='/problems/:id' element={<Workbench />} />
+                    <Route path='/problems/new' element={<ProblemForm userId={userId} />} />
+                    <Route path='/problems/:id' element={<Workbench userId={userId} />} />
+                    <Route path='/problems/:id/edit' element={<ProblemForm userId={userId} />} />
                 </Route>
                 <Route path='*' element={<Navigate to='/' replace />} />
             </Routes>

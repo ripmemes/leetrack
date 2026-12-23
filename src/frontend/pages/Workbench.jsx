@@ -3,12 +3,15 @@ import { Link, useParams } from 'react-router-dom'
 import CodeBlock from '../components/CodeBlock.jsx'
 import Difficulty from '../components/Difficulty.jsx'
 import Icon from '../components/Icon.jsx'
+import Markdown from '../components/Markdown.jsx'
+import Notes from '../components/Notes.jsx'
 import Splitter from '../components/Splitter.jsx'
 import Switcher from '../components/Switcher.jsx'
-import { SAMPLE_PROBLEMS } from '../sampleProblems.js'
+import useLoad from '../hooks/useLoad.js'
 
 const LANGUAGES = { python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript' }
 const HINTS = ['Nudge', 'Approach', 'Pseudocode', 'Review my solution']
+const EXAMPLES = 3
 
 function PanelToggle({ side, label, open, onToggle }) {
     return (
@@ -25,25 +28,37 @@ function PanelToggle({ side, label, open, onToggle }) {
     )
 }
 
-export default function Workbench() {
-    const { id } = useParams()
-    const problem = SAMPLE_PROBLEMS.find((item) => String(item.id) === id)
+function Message({ title, children }) {
+    return (
+        <div className="mx-auto max-w-5xl px-4 py-8">
+            <h1 className="text-xl font-semibold">{title}</h1>
+            {children}
+            <p className="mt-2"><Link to="/problems" className="link">Go to all problems</Link></p>
+        </div>
+    )
+}
 
+export default function Workbench({ userId }) {
+    const { id } = useParams()
+    // The key starts every panel anew for another problem
+    return <LoadProblem key={id} id={id} userId={userId} />
+}
+
+function LoadProblem({ id, userId }) {
+    const { data, error } = useLoad(`/problems/${encodeURIComponent(id)}`)
+    if (error?.status === 404) return <Message title="Problem not found" />
+    if (error) return <Message title="Could not load the problem"><p role="alert" className="mt-2 text-danger">{error.message}</p></Message>
+    if (!data) return <p className="p-4 text-muted">Loading...</p>
+    return <Panels problem={data} userId={userId} />
+}
+
+function Panels({ problem, userId }) {
     const [language, setLanguage] = useState('python')
     const [sizes, setSizes] = useState({ left: 26, right: 24, bottom: 28 }) // percent
     const [open, setOpen] = useState({ left: true, right: true, bottom: true })
     const [view, setView] = useState('code') // the panel shown on narrow screens
     const [output, setOutput] = useState('tests')
     const [side, setSide] = useState('notes')
-
-    if (!problem) {
-        return (
-            <div className="mx-auto max-w-5xl px-4 py-8">
-                <h1 className="text-xl font-semibold">Problem not found</h1>
-                <p className="mt-2"><Link to="/problems" className="link">Go to all problems</Link></p>
-            </div>
-        )
-    }
 
     const toggle = (panel) => setOpen((prev) => ({ ...prev, [panel]: !prev[panel] }))
     const resize = (panel) => (size) => setSizes((prev) => ({ ...prev, [panel]: size }))
@@ -57,7 +72,8 @@ export default function Workbench() {
                 <Link to="/problems" className="btn-icon" aria-label="Back to problems" title="Back to problems">
                     <Icon name="back" />
                 </Link>
-                <h1 className="mr-auto font-semibold">{problem.title}</h1>
+                <h1 className="mr-auto min-w-0 break-words font-semibold">{problem.title}</h1>
+                {problem.private && <Link to={`/problems/${problem.id}/edit`} className="btn">Edit</Link>}
                 <select
                     aria-label="Language"
                     className="field h-8 w-auto py-0"
@@ -86,19 +102,31 @@ export default function Workbench() {
                     style={{ '--size': `${sizes.left}%` }}
                     className={`${visibility('problem', 'left')} w-full shrink-0 flex-col overflow-y-auto bg-surface p-4 lg:w-[var(--size)]`}
                 >
-                    <p className="text-muted"><Difficulty level={problem.difficulty} /> · {problem.topics.join(', ')}</p>
-                    <p className="mt-3 max-w-prose leading-relaxed">{problem.summary}</p>
-                    {problem.examples.map((example, index) => (
+                    <p className="text-muted">
+                        {problem.private ? 'Private' : <><Difficulty level={problem.difficulty} /> · {problem.topics.join(', ')}</>}
+                    </p>
+                    <div className="mt-3 max-w-prose">
+                        <Markdown text={problem.summary} />
+                    </div>
+                    {problem.tests.slice(0, EXAMPLES).map((test, index) => (
                         <div key={index} className="mt-5">
                             <h2 className="font-semibold">Example {index + 1}</h2>
                             <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded bg-canvas p-3">
                                 <dt className="text-muted">Input</dt>
-                                <dd className="break-words font-mono text-[13px]">{example.input}</dd>
+                                <dd className="break-words font-mono text-[13px]">
+                                    {problem.signature.params.map((param, i) => `${param.name} = ${JSON.stringify(test.args[i])}`).join(', ')}
+                                </dd>
                                 <dt className="text-muted">Result</dt>
-                                <dd className="break-words font-mono text-[13px]">{example.output}</dd>
+                                <dd className="break-words font-mono text-[13px]">{JSON.stringify(test.expected)}</dd>
                             </dl>
                         </div>
                     ))}
+                    {problem.link && (
+                        <p className="mt-5">
+                            <a href={problem.link} target="_blank" rel="noopener noreferrer" className="link">Source</a>
+                        </p>
+                    )}
+                    {problem.credit && <p className="mt-2 text-xs text-muted">{problem.credit}</p>}
                 </section>
                 {open.left && (
                     <Splitter side="left" label="Resize problem panel" className="hidden lg:block" value={sizes.left} onChange={resize('left')} />
@@ -142,15 +170,11 @@ export default function Workbench() {
                         label="Notes or tutor" options={{ notes: 'Notes', tutor: 'Tutor' }}
                         value={side} onChange={setSide}
                     />
-                    {side === 'notes' ? (
-                        <div className="flex min-h-0 flex-1 flex-col p-3">
-                            <textarea
-                                aria-label="Notes" disabled
-                                className="field min-h-0 flex-1 resize-none leading-relaxed"
-                                placeholder="Notes are not available yet."
-                            />
-                        </div>
-                    ) : (
+                    {/* Stays mounted, so that switching to the tutor does not reload the note */}
+                    <div className={`min-h-0 flex-1 flex-col ${side === 'notes' ? 'flex' : 'hidden'}`}>
+                        <Notes userId={userId} problemId={problem.id} />
+                    </div>
+                    {side === 'tutor' && (
                         <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
                             <p className="flex-1 overflow-y-auto text-muted">
                                 The tutor is not available here yet. You can use the chat on the{' '}

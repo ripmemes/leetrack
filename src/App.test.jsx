@@ -1,9 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import App from './App'
+import { mockApi } from './frontend/testApi.js'
 
 const visit = (path, loggedIn) => {
     window.history.pushState({}, '', path)
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: loggedIn, status: loggedIn ? 200 : 401, json: async () => ({ userId: 1 }) })))
+    mockApi(loggedIn ? {} : { 'GET /userId': { status: 401 } })
     render(<App />)
 }
 

@@ -77,4 +77,48 @@
   .link {
     @apply text-accent underline underline-offset-2 hover:text-accent-strong;
   }
+
+  /* Rendered notes and summaries; Tailwind's reset removes the browser's defaults */
+  .markdown {
+    @apply break-words leading-relaxed;
+  }
+  .markdown > * + * {
+    @apply mt-3;
+  }
+  .markdown :is(h1, h2, h3, h4, h5, h6) {
+    @apply font-semibold;
+  }
+  .markdown h1 {
+    @apply text-xl;
+  }
+  .markdown h2 {
+    @apply text-base;
+  }
+  .markdown ul {
+    @apply list-disc pl-5;
+  }
+  .markdown ol {
+    @apply list-decimal pl-5;
+  }
+  .markdown a {
+    @apply text-accent underline underline-offset-2 hover:text-accent-strong;
+  }
+  .markdown code {
+    @apply rounded bg-canvas px-1 font-mono text-[13px];
+  }
+  .markdown pre {
+    @apply overflow-x-auto rounded bg-canvas p-3;
+  }
+  .markdown pre code {
+    @apply bg-transparent p-0;
+  }
+  .markdown blockquote {
+    @apply border-l-2 border-line pl-3 text-muted;
+  }
+  .markdown hr {
+    @apply border-line;
+  }
+  .markdown img {
+    @apply max-w-full;
+  }
 }
