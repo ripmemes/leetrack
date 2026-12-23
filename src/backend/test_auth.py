@@ -15,8 +15,8 @@ from sqlalchemy import inspect, text
 SECRET = "test-secret-that-is-at-least-32-bytes-long"
 FRONTEND = "http://localhost:3000"
 PROTECTED = [
-    ("GET", "/"),
-    ("GET", "/userId"),
+    ("GET", "/api/"),
+    ("GET", "/api/userId"),
     ("GET", "/api/conversations"),
     ("GET", "/api/messages?conversation_id=1"),
     ("POST", "/api/ai"),
@@ -26,13 +26,12 @@ PROTECTED = [
 
 @pytest.fixture(scope="module")
 def backend(tmp_path_factory):
-    """Imports the app against a throwaway database, without Redis or real keys."""
+    """Imports the app against a throwaway database, without real keys."""
     db_file = tmp_path_factory.mktemp("db") / "test.sqlite3"
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("DATABASE_URL", f"sqlite:///{db_file}")
         mp.setenv("SECRET_AUTHENTIFICATION_KEY", SECRET)
         mp.setenv("OPENAI_API_KEY", "test")
-        mp.setenv("REDIS_URL", "redis://127.0.0.1:1/0")
         mp.setenv("FRONTEND_ORIGIN", FRONTEND)
         mp.setenv("DEBUG", "False")
         mp.syspath_prepend(str(Path(__file__).resolve().parent))
@@ -44,7 +43,7 @@ def backend(tmp_path_factory):
 
         assert str(db_file) in backend_app.app.config["SQLALCHEMY_DATABASE_URI"]
         yield backend_app
-        for name in ("app", "routes", "models", "cache"):
+        for name in ("app", "routes", "models"):
             sys.modules.pop(name, None)
 
 
@@ -67,15 +66,15 @@ def make_user(backend, ai_client):
 
     def _make(name):
         client = backend.app.test_client()
-        client.post("/register", json={"username": name, "e-mail": f"{name}@x.io", "password": "pw"})
+        client.post("/api/register", json={"username": name, "e-mail": f"{name}@x.io", "password": "pw"})
         assert login(client, name).status_code == 200
-        return client, client.get("/userId").get_json()["userId"]
+        return client, client.get("/api/userId").get_json()["userId"]
 
     return _make
 
 
 def login(client, name, password="pw"):
-    return client.post("/login", json={"username/e-mail": name, "password": password})
+    return client.post("/api/login", json={"username/e-mail": name, "password": password})
 
 
 @pytest.mark.parametrize("method,url", PROTECTED)
@@ -93,14 +92,14 @@ def test_rejects_expired_or_forged_token(backend, key, expires_in):
     exp = datetime.now(timezone.utc) + timedelta(seconds=expires_in)
     client = backend.app.test_client()
     client.set_cookie("access_token", jwt.encode({"user_id": 1, "exp": exp}, key, algorithm="HS256"))
-    assert client.get("/userId").status_code == 401
+    assert client.get("/api/userId").status_code == 401
 
 
 def test_authorization_header_is_not_accepted(backend, make_user):
     client, _ = make_user("alice")
     token = client.get_cookie("access_token").value
     headers = {"Authorization": f"Bearer {token}"}
-    assert backend.app.test_client().get("/userId", headers=headers).status_code == 401
+    assert backend.app.test_client().get("/api/userId", headers=headers).status_code == 401
 
 
 @pytest.mark.parametrize("debug", [True, False])
@@ -160,9 +159,9 @@ def test_owner_can_delete_conversation(make_user):
 
 def test_logout_clears_cookie(make_user):
     client, _ = make_user("alice")
-    assert client.post("/logout").status_code == 200
+    assert client.post("/api/logout").status_code == 200
     assert client.get_cookie("access_token") is None
-    assert client.get("/userId").status_code == 401
+    assert client.get("/api/userId").status_code == 401
 
 
 @pytest.mark.parametrize("origin,allowed", [(FRONTEND, True), ("http://evil.example", False)])
@@ -181,7 +180,7 @@ def test_cors_allows_only_the_frontend(backend, origin, allowed):
 
 @pytest.fixture
 def limited(backend, monkeypatch):
-    """Turns rate limiting on. Redis is unreachable here, so memory is used."""
+    """Turns rate limiting on. Counts are kept in memory."""
     monkeypatch.setattr(backend.limiter, "enabled", True)
 
     def _client(ip, client=None):
@@ -202,7 +201,7 @@ def test_login_is_limited_per_ip(make_user, limited):
     client = limited("10.0.0.1")
     preflight = {"Origin": FRONTEND, "Access-Control-Request-Method": "POST"}
     for _ in range(5):
-        client.options("/login", headers=preflight)
+        client.options("/api/login", headers=preflight)
         assert login(client, "alice", "wrong").status_code == 401
     assert_limited(login(client, "alice"))
     assert login(limited("10.0.0.2"), "alice").status_code == 200
@@ -211,8 +210,8 @@ def test_login_is_limited_per_ip(make_user, limited):
 def test_register_is_limited_per_ip(make_user, limited):
     client = limited("10.0.0.3")
     for _ in range(5):
-        assert client.post("/register", json={}).status_code == 400
-    assert_limited(client.post("/register", json={}))
+        assert client.post("/api/register", json={}).status_code == 400
+    assert_limited(client.post("/api/register", json={}))
 
 
 def test_ai_is_limited_per_user(make_user, limited, ai_client):
@@ -225,36 +224,6 @@ def test_ai_is_limited_per_user(make_user, limited, ai_client):
     assert_limited(alice.post("/api/ai", json={"message": "hi"}))
     assert ai_client.chat.completions.create.call_count == 10
     assert bob.post("/api/ai", json={"message": "hi"}).status_code == 200
-
-
-@pytest.mark.parametrize(
-    "url,method",
-    [
-        ("/api/contest", "get_upcoming_contests"),
-        ("/api/daily", "get_daily_challenge"),
-        ("/api/problems", "get_problems"),
-    ],
-)
-def test_leetcode_routes_are_limited_per_ip(backend, limited, monkeypatch, url, method):
-    monkeypatch.setattr(backend.leetcode_service, method, Mock(return_value={}))
-    client = limited(f"10.0.1.{len(url)}")
-    for _ in range(30):
-        assert client.get(url).status_code == 200
-    assert_limited(client.get(url))
-
-
-@pytest.mark.parametrize(
-    "query,status,limit",
-    [("limit=500", 200, 50), ("limit=20", 200, 20), ("skip=-1", 400, None), ("limit=0", 400, None)],
-)
-def test_problem_list_bounds(backend, monkeypatch, query, status, limit):
-    get_problems = Mock(return_value={})
-    monkeypatch.setattr(backend.leetcode_service, "get_problems", get_problems)
-    assert backend.app.test_client().get(f"/api/problems?{query}").status_code == status
-    if limit is None:
-        get_problems.assert_not_called()
-    else:
-        assert get_problems.call_args.kwargs["limit"] == limit
 
 
 def test_unknown_user_and_wrong_password_look_the_same(backend, make_user):
@@ -285,37 +254,22 @@ def test_database_rejects_duplicate_that_passes_the_check(backend, make_user, mo
     users.side_effect = backend.db.Model.registry._class_registry["Users"]
     monkeypatch.setattr(sys.modules["services.auth_service"], "Users", users)
 
-    response = client.post("/register", json={"username": name, "e-mail": email, "password": "pw"})
+    response = client.post("/api/register", json={"username": name, "e-mail": email, "password": "pw"})
     assert response.status_code == 400
     assert response.get_json() == {"error": "Username or email already in use."}
 
 
-def test_ai_receives_the_newest_message_of_a_cached_conversation(backend, make_user, ai_client, monkeypatch):
-    store = {}
-    cache = Mock()
-    cache.get_json.side_effect = store.get
-    cache.set_json.side_effect = lambda key, value, ttl=None: store.update({key: value})
-    cache.delete.side_effect = lambda key: store.pop(key, None)
-    monkeypatch.setattr(backend.conversation_service, "cache", cache)
+def test_ai_receives_the_history_and_the_newest_message(make_user, ai_client):
     client, _ = make_user("alice")
-
     convo = client.post("/api/ai", json={"message": "first"}).get_json()["conversation_id"]
-    client.get(f"/api/messages?conversation_id={convo}")  # opening the chat caches it
     client.post(f"/api/ai?convoId={convo}", json={"message": "second"})
 
     prompt = ai_client.chat.completions.create.call_args.kwargs["messages"]
-    assert prompt[-1] == {"role": "user", "content": "second"}
+    assert [m["content"] for m in prompt[1:]] == ["first", "A hint", "second"]
 
 
-def test_failed_ai_call_does_not_cache_the_unsaved_message(backend, make_user, ai_client, monkeypatch):
-    store = {}
-    cache = Mock()
-    cache.get_json.side_effect = store.get
-    cache.set_json.side_effect = lambda key, value, ttl=None: store.update({key: value})
-    cache.delete.side_effect = lambda key: store.pop(key, None)
-    monkeypatch.setattr(backend.conversation_service, "cache", cache)
+def test_failed_ai_call_saves_nothing(make_user, ai_client):
     client, _ = make_user("alice")
-
     convo = client.post("/api/ai", json={"message": "first"}).get_json()["conversation_id"]
     ai_client.chat.completions.create.side_effect = RuntimeError("Groq is down")
     assert client.post(f"/api/ai?convoId={convo}", json={"message": "lost"}).status_code == 500
@@ -324,7 +278,7 @@ def test_failed_ai_call_does_not_cache_the_unsaved_message(backend, make_user, a
     assert [m["content"] for m in messages] == ["first", "A hint"]
 
 
-@pytest.mark.parametrize("url", ["/login", "/register"])
+@pytest.mark.parametrize("url", ["/api/login", "/api/register"])
 @pytest.mark.parametrize(
     "body",
     [

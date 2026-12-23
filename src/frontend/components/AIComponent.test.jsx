@@ -6,7 +6,7 @@ let pending // responses to /api/messages, resolved by each test
 
 beforeEach(async () => {
     pending = {}
-    global.fetch = jest.fn((url) => {
+    global.fetch = vi.fn((url) => {
         const id = url.match(/conversation_id=(\d+)/)?.[1]
         if (!id) return Promise.resolve(reply([{ id: 1 }, { id: 2 }]))
         return new Promise((resolve) => {

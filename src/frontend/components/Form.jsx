@@ -1,5 +1,6 @@
 import React, {useState} from 'react'
 import { useNavigate } from 'react-router-dom'
+import { API_URL } from '../api.js'
 
 export const Form = ({formType,fieldArr,backendURL,setLogged,setUserId}) => {
     // here I need to create the default field dictionary 
@@ -30,7 +31,7 @@ export const Form = ({formType,fieldArr,backendURL,setLogged,setUserId}) => {
             if (formData['confirm password'] && formData['confirm password'] !== formData['password'] ){
                 throw new Error("The password in 'Confirm Password' field doesn't match the one in 'Password' field")
             }
-            const response = await fetch(`http://localhost:5000/${backendURL}`, {
+            const response = await fetch(`${API_URL}/${backendURL}`, {
                 method : 'POST',
                 credentials : 'include',
                 headers : {
@@ -46,7 +47,7 @@ export const Form = ({formType,fieldArr,backendURL,setLogged,setUserId}) => {
 
             if (backendURL === 'login'){
                 // The token is in an HttpOnly cookie; this also confirms the browser stored it
-                const userResponse = await fetch("http://localhost:5000/userId", { credentials: 'include' })
+                const userResponse = await fetch(`${API_URL}/userId`, { credentials: 'include' })
                 if (!userResponse.ok){
                     throw new Error('Login was not saved. Please check that cookies are allowed.')
                 }

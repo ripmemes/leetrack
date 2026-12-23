@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 // import { Button } from './Button';
+import { API_URL } from '../api.js';
 
 function Navbar({logged,setLogged,setUserId}) {
     const [click, setClick] = useState(false);
@@ -20,7 +21,7 @@ function Navbar({logged,setLogged,setUserId}) {
     const handleLogout = async () => {
         closeMobileMenu()
         try {
-            const response = await fetch('http://localhost:5000/logout', {
+            const response = await fetch(`${API_URL}/logout`, {
                 method: 'POST',
                 credentials: 'include'
             })

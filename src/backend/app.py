@@ -10,15 +10,12 @@ from openai import OpenAI
 from services.ai_service import AiTutorService
 from services.auth_service import AuthService
 from services.conversation_service import ConversationService
-from services.leetcode_service import LeetCodeService
 
 
 try:
-    from .cache import RedisCache
     from .models import DatabaseModel, db
     from .routes import Routes
 except ImportError:
-    from cache import RedisCache
     from models import DatabaseModel, db
     from routes import Routes
 
@@ -36,19 +33,10 @@ app.config["SECRET_KEY"] = SECRET_KEY
 database = DatabaseModel(app)
 database.create_all(app)
 
-REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
-cache = RedisCache(url=REDIS_URL)
-# Counts requests in Redis, or in memory while Redis is unreachable.
-limiter = Limiter(
-    get_remote_address,
-    app=app,
-    storage_uri=REDIS_URL,
-    storage_options={"socket_connect_timeout": 1, "socket_timeout": 1},
-    in_memory_fallback_enabled=True,
-)
+# Counts requests in memory, which is correct while there is one server process.
+limiter = Limiter(get_remote_address, app=app, storage_uri="memory://")
 auth_service = AuthService(secret_key=SECRET_KEY, password_hasher=ph)
-leetcode_service = LeetCodeService(cache=cache)
-conversation_service = ConversationService(cache=cache)
+conversation_service = ConversationService()
 ai_service = AiTutorService(
     client=client,
     conversation_service=conversation_service,
@@ -62,7 +50,7 @@ CORS(
     methods=["GET", "POST", "DELETE", "OPTIONS"],
 )
 
-Routes(app, auth_service, leetcode_service, conversation_service, ai_service, limiter)
+Routes(app, auth_service, conversation_service, ai_service, limiter)
 
 
 if __name__ == "__main__":

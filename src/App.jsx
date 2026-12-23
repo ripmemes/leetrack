@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import Navbar from './frontend/components/Navbar.js';
-import Home from './frontend/components/Home.js';
+import Navbar from './frontend/components/Navbar.jsx';
+import Home from './frontend/components/Home.jsx';
 import { LoginForm, RegisterForm } from './frontend/components/Form';
+import { API_URL } from './frontend/api.js';
 import './App.css';
 
 
@@ -11,7 +12,7 @@ function App() {
     const [userId, setUserId] = useState(null)
     useEffect(() => {
         // Restore the login from the HttpOnly cookie, which JavaScript cannot read
-        fetch('http://localhost:5000/userId', { credentials: 'include' })
+        fetch(`${API_URL}/userId`, { credentials: 'include' })
             .then((res) => (res.ok ? res.json() : null))
             .then((data) => {
                 if (!data) return

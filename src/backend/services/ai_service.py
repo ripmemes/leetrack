@@ -32,7 +32,7 @@ class AiTutorService:
         Args:
             user_id: ID of the interacting user.
             message_text: User's question or message.
-            problem_id: Optional ID of the LeetCode problem.
+            problem_id: Optional ID of the problem.
             conversation_id: Existing conversation ID or None.
 
         Returns:
@@ -43,7 +43,7 @@ class AiTutorService:
         history = []
         if conversation_id:
             history = self.conversation_service.get_conversation_messages(
-                conversation_id, user_id, use_cache=False
+                conversation_id, user_id
             )
         prompt = [
             {
@@ -81,8 +81,5 @@ class AiTutorService:
             conversation_id=convo.id, user_id=user_id, role="assistant", content=reply
         )
         db.session.commit()
-
-        # 5. Invalidate caches
-        self.conversation_service.invalidate_cache(user_id, convo.id)
 
         return reply, convo.id

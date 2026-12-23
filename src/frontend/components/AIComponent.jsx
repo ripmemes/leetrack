@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { API_URL } from '../api.js'
 
 const requestError = (response, fallback) =>
     new Error(response.status === 401 ? 'Your session has expired. Please log out and log in again.' : fallback)
@@ -19,7 +20,7 @@ function AIComponent({ userId }) {
 
     const fetchConversations = useCallback(async () => {
         try {
-            const response = await fetch('http://localhost:5000/api/conversations', {
+            const response = await fetch(`${API_URL}/conversations`, {
                 credentials: 'include',
                 headers: {
                     'Content-Type': 'application/json'
@@ -61,7 +62,7 @@ function AIComponent({ userId }) {
 
         try {
             const response = await fetch(
-                `http://localhost:5000/api/messages?conversation_id=${conversationId}`,
+                `${API_URL}/messages?conversation_id=${conversationId}`,
                 {
                     method: 'GET',
                     credentials: 'include',
@@ -90,7 +91,7 @@ function AIComponent({ userId }) {
     const deleteConversation = async (conversationId) => {
         try {
             const response = await fetch(
-                `http://localhost:5000/api/deleteconvo?conversation_id=${conversationId}`,
+                `${API_URL}/deleteconvo?conversation_id=${conversationId}`,
                 {
                     method: 'DELETE',
                     credentials: 'include'
@@ -123,7 +124,7 @@ function AIComponent({ userId }) {
 
         try {
             const query = convoId.current === null ? '' : `?convoId=${convoId.current}`
-            const response = await fetch(`http://localhost:5000/api/ai${query}`, {
+            const response = await fetch(`${API_URL}/ai${query}`, {
                 method: 'POST',
                 credentials: 'include',
                 body: JSON.stringify({ message, problem_id: 1 }),
