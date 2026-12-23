@@ -1,10 +1,11 @@
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import CodeBlock from '../components/CodeBlock.jsx'
 import Difficulty from '../components/Difficulty.jsx'
 import Icon from '../components/Icon.jsx'
 import Markdown from '../components/Markdown.jsx'
 import Notes from '../components/Notes.jsx'
+import ProblemList from '../components/ProblemList.jsx'
+import Solution from '../components/Solution.jsx'
 import Splitter from '../components/Splitter.jsx'
 import Switcher from '../components/Switcher.jsx'
 import useLoad from '../hooks/useLoad.js'
@@ -12,6 +13,7 @@ import useLoad from '../hooks/useLoad.js'
 const LANGUAGES = { python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript' }
 const HINTS = ['Nudge', 'Approach', 'Pseudocode', 'Review my solution']
 const EXAMPLES = 3
+const NO_CHECKS = { state: 'loading', problems: [] }
 
 function PanelToggle({ side, label, open, onToggle }) {
     return (
@@ -59,6 +61,8 @@ function Panels({ problem, userId }) {
     const [view, setView] = useState('code') // the panel shown on narrow screens
     const [output, setOutput] = useState('tests')
     const [side, setSide] = useState('notes')
+    const [checks, setChecks] = useState(NO_CHECKS)
+    const editor = useRef(null)
 
     const toggle = (panel) => setOpen((prev) => ({ ...prev, [panel]: !prev[panel] }))
     const resize = (panel) => (size) => setSizes((prev) => ({ ...prev, [panel]: size }))
@@ -78,7 +82,7 @@ function Panels({ problem, userId }) {
                     aria-label="Language"
                     className="field h-8 w-auto py-0"
                     value={language}
-                    onChange={(e) => setLanguage(e.target.value)}
+                    onChange={(e) => { setLanguage(e.target.value); setChecks(NO_CHECKS) }}
                 >
                     {Object.entries(LANGUAGES).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
                 </select>
@@ -133,9 +137,11 @@ function Panels({ problem, userId }) {
                 )}
 
                 <div className={`${visibility('code')} min-w-0 flex-1 flex-col`}>
-                    <section aria-label="Code" className="min-h-0 flex-1 overflow-auto bg-surface">
-                        <CodeBlock code={problem.starter[language]} />
-                        <p className="px-4 text-muted">Read-only preview. The editor is not available yet.</p>
+                    <section aria-label="Code" className="min-h-0 flex-1 bg-surface">
+                        <Solution
+                            key={language} ref={editor} userId={userId} problem={problem} language={language}
+                            onChecks={setChecks}
+                        />
                     </section>
                     <Splitter
                         side="bottom" label="Resize results panel" className={open.bottom ? '' : 'lg:hidden'}
@@ -147,14 +153,12 @@ function Panels({ problem, userId }) {
                         className={`flex shrink-0 flex-col bg-surface ${open.bottom ? '' : 'lg:hidden'}`}
                     >
                         <Switcher
-                            label="Results" options={{ tests: 'Tests', problems: 'Problems' }}
+                            label="Results" options={{ tests: 'Tests', problems: checks.problems.length ? `Problems (${checks.problems.length})` : 'Problems' }}
                             value={output} onChange={setOutput}
                         />
-                        <p className="overflow-y-auto p-4 text-muted">
-                            {output === 'tests'
-                                ? 'Running tests is not available yet.'
-                                : 'Linting and type checking are not available yet.'}
-                        </p>
+                        {output === 'tests'
+                            ? <p className="overflow-y-auto p-4 text-muted">Running tests is not available yet.</p>
+                            : <ProblemList {...checks} onSelect={(problem) => editor.current?.goTo(problem)} />}
                     </section>
                 </div>
 

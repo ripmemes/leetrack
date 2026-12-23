@@ -18,6 +18,7 @@ const DEFAULTS = {
     'POST /logout': {},
     'GET /problems': [],
     'GET /problems/1': PROBLEM,
+    'GET /problems/1/solutions': {},
     'GET /problems/1/note': { content: '', updated_at: null },
 }
 
