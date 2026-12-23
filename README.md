@@ -1,6 +1,6 @@
 # Leetrack (WIP)
 
-A coding practice workbench with an AI tutor, built with Flask, React (Vite) and Tailwind CSS. The API for problems, solutions and notes exists; the pages still show sample problems, and the editor is still being built.
+A coding practice workbench with an AI tutor, built with Flask, React (Vite) and Tailwind CSS. You can browse the problem catalog, add your own problems and keep notes; the editor, test runner and tutor panel are still being built.
 
 ---
 
@@ -68,7 +68,8 @@ python src/backend/manage.py db migrate -m "describe the change"
 ## Key Features
 
 - **Authentication**: Argon2 password hashing. The login token is a JWT, valid for one hour, stored in an `HttpOnly`, `SameSite=Strict` cookie.
-- **Problem Catalog**: 20 problems, stored as JSON in `src/backend/catalog/`. You can add up to 100 private problems, visible only to you.
+- **Problem Catalog**: 20 problems, stored as JSON in `src/backend/catalog/`, with search and filters. You can add up to 100 private problems, visible only to you.
+- **Notes**: Markdown notes per problem, saved automatically. Unsaved text, also in the problem form, is kept in the browser until the server has it, so an expired login loses nothing.
 - **AI Algorithm Tutor**: Chat that gives hints and explanations. Replies containing code blocks are withheld.
 - **Light and Dark Theme**: Follows the system until you choose one. The design rules are in [STYLE.md](STYLE.md).
 - **Rate Limiting**: Flask-Limiter, counting in memory, so limits reset on restart and apply per server process.
