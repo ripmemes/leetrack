@@ -1,6 +1,6 @@
 # Leetrack (WIP)
 
-A coding practice workbench with an AI tutor, built with Flask, React (Vite) and Tailwind CSS. The problem catalog, editor and notes are still being built.
+A coding practice workbench with an AI tutor, built with Flask, React (Vite) and Tailwind CSS. The pages exist with sample problems; the problem catalog, editor and notes are still being built.
 
 ---
 
@@ -60,6 +60,7 @@ python -m pytest src/backend
 
 - **Authentication**: Argon2 password hashing. The login token is a JWT, valid for one hour, stored in an `HttpOnly`, `SameSite=Strict` cookie.
 - **AI Algorithm Tutor**: Chat that gives hints and explanations. Replies containing code blocks are withheld.
+- **Light and Dark Theme**: Follows the system until you choose one. The design rules are in [STYLE.md](STYLE.md).
 - **Rate Limiting**: Flask-Limiter, counting in memory, so limits reset on restart and apply per server process.
 
 ---
