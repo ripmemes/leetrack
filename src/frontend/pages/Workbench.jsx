@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Difficulty from '../components/Difficulty.jsx'
 import Icon from '../components/Icon.jsx'
@@ -8,11 +8,15 @@ import ProblemList from '../components/ProblemList.jsx'
 import Solution from '../components/Solution.jsx'
 import Splitter from '../components/Splitter.jsx'
 import Switcher from '../components/Switcher.jsx'
+import TestResults from '../components/TestResults.jsx'
 import useLoad from '../hooks/useLoad.js'
+import { nameIn } from '../names.js'
+import createRunner from '../runner/runner.js'
 
 const LANGUAGES = { python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript' }
 const HINTS = ['Nudge', 'Approach', 'Pseudocode', 'Review my solution']
 const EXAMPLES = 3
+const NOT_RUN = { state: 'idle', report: null }
 const NO_CHECKS = { state: 'loading', problems: [] }
 
 function PanelToggle({ side, label, open, onToggle }) {
@@ -62,7 +66,44 @@ function Panels({ problem, userId }) {
     const [output, setOutput] = useState('tests')
     const [side, setSide] = useState('notes')
     const [checks, setChecks] = useState(NO_CHECKS)
+    const [ready, setReady] = useState(false) // whether there is code to run
+    const [run, setRun] = useState(NOT_RUN)
     const editor = useRef(null)
+    const runner = useRef(null)
+
+    useEffect(() => {
+        const current = runner.current = createRunner(language)
+        return () => current.close()
+    }, [language])
+
+    const changeLanguage = (next) => {
+        setLanguage(next)
+        setChecks(NO_CHECKS)
+        setReady(false)
+        setRun(NOT_RUN)
+    }
+
+    async function runTests() {
+        const current = runner.current
+        const show = (next) => { if (runner.current === current) setRun(next) } // the language may have changed
+        setOutput('tests')
+        setView('code')
+        setOpen((prev) => ({ ...prev, bottom: true }))
+        setRun({ state: 'starting', report: null })
+        try {
+            const report = await current.run(
+                editor.current.getCode(), nameIn(language, problem.signature.name), problem.tests,
+                () => show({ state: 'running', report: null }),
+            )
+            show(report ? { state: 'done', report } : NOT_RUN)
+            if (!report?.tests.length || runner.current !== current) return
+            if (report.tests.every((test) => test.status === 'passed')) editor.current.markSolved()
+        } catch (error) {
+            console.error('Could not run the tests:', error)
+            show({ state: 'failed', report: null })
+        }
+    }
+    const running = run.state === 'starting' || run.state === 'running'
 
     const toggle = (panel) => setOpen((prev) => ({ ...prev, [panel]: !prev[panel] }))
     const resize = (panel) => (size) => setSizes((prev) => ({ ...prev, [panel]: size }))
@@ -82,11 +123,16 @@ function Panels({ problem, userId }) {
                     aria-label="Language"
                     className="field h-8 w-auto py-0"
                     value={language}
-                    onChange={(e) => { setLanguage(e.target.value); setChecks(NO_CHECKS) }}
+                    onChange={(e) => changeLanguage(e.target.value)}
                 >
                     {Object.entries(LANGUAGES).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
                 </select>
-                <button type="button" className="btn btn-primary" disabled>Run tests</button>
+                <button
+                    type="button" className="btn btn-primary" disabled={!ready}
+                    onClick={running ? () => runner.current.stop() : runTests}
+                >
+                    {running ? 'Stop' : 'Run tests'}
+                </button>
                 <div className="hidden lg:flex">
                     <PanelToggle side="left" label="Problem panel" open={open.left} onToggle={() => toggle('left')} />
                     <PanelToggle side="bottom" label="Results panel" open={open.bottom} onToggle={() => toggle('bottom')} />
@@ -140,7 +186,7 @@ function Panels({ problem, userId }) {
                     <section aria-label="Code" className="min-h-0 flex-1 bg-surface">
                         <Solution
                             key={language} ref={editor} userId={userId} problem={problem} language={language}
-                            onChecks={setChecks}
+                            onChecks={setChecks} onReady={() => setReady(true)}
                         />
                     </section>
                     <Splitter
@@ -157,7 +203,7 @@ function Panels({ problem, userId }) {
                             value={output} onChange={setOutput}
                         />
                         {output === 'tests'
-                            ? <p className="overflow-y-auto p-4 text-muted">Running tests is not available yet.</p>
+                            ? <TestResults {...run} language={LANGUAGES[language]} params={problem.signature.params.map((param) => nameIn(language, param.name))} />
                             : <ProblemList {...checks} onSelect={(problem) => editor.current?.goTo(problem)} />}
                     </section>
                 </div>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Code runner</title>
+    <!-- Solutions run in here. No network at all: runner.js passes in every file that is needed -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:" />
+  </head>
+  <body>
+    <script>
+      // Only works inside the app's sandboxed iframe. Without the sandbox, the origin would be the
+      // app's own, and code from another site could reach the API
+      if (self.origin === 'null' && parent !== self) {
+        var worker
+        addEventListener('message', function (event) {
+          if (event.source !== parent || event.origin !== location.origin) return
+          if (!worker) {
+            var send = function (data) { parent.postMessage(data, location.origin) }
+            worker = new Worker(URL.createObjectURL(new Blob([event.data.source], { type: 'text/javascript' })))
+            worker.onmessage = function (message) { send(message.data) }
+            worker.onerror = function (error) { send({ type: 'failed', error: error.message }) }
+          } else {
+            worker.postMessage(event.data)
+          }
+        })
+      }
+    </script>
+  </body>
+</html>

@@ -1,21 +1,30 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { request } from '../api.js'
 import { draftKey } from '../drafts.js'
 import useAutosave from '../hooks/useAutosave.js'
+import { nameIn } from '../names.js'
 import SaveStatus from './SaveStatus.jsx'
 
 const MAX_CODE = 50_000 // the server's limit
 
-/** The user's code for one problem in one language. Remount it for another problem or language. */
-export default function Solution({ ref, userId, problem, language, onChecks }) {
+/**
+ * The user's code for one problem in one language. Remount it for another problem or language.
+ * `onReady` is called once the code is there. The ref offers `goTo(problem)`, `getCode()` and `markSolved()`.
+ */
+export default function Solution({ ref, userId, problem, language, onChecks, onReady }) {
     const path = `/problems/${problem.id}/solutions`
-    const { value, status, edit, resolve } = useAutosave(
+    const solved = useRef(false)
+    const codeEditor = useRef(null)
+    const { value, status, edit, resave, resolve } = useAutosave(
         draftKey(userId, 'solution', problem.id, language),
         () => request(path).then(({ [language]: saved }) => ({
             value: saved?.code ?? problem.starter[language],
             updated_at: saved?.updated_at ?? null,
         })),
-        (code) => request(`${path}/${language}`, { method: 'PUT', body: { code } }).then((saved) => saved.updated_at),
+        (code) => request(`${path}/${language}`, {
+            method: 'PUT',
+            body: { code, ...(solved.current && { solved: true }) }, // the server keeps an earlier mark
+        }).then((saved) => saved.updated_at),
     )
     const [editor, setEditor] = useState({})
 
@@ -32,12 +41,23 @@ export default function Solution({ ref, userId, problem, language, onChecks }) {
 
     // The first text is known before the editor opens, so that undo cannot remove it
     const ready = editor.Component && status !== 'loading'
+    useEffect(() => { if (ready) onReady() }, [ready]) // eslint-disable-line react-hooks/exhaustive-deps
+
+    useImperativeHandle(ref, () => ({
+        goTo: (found) => codeEditor.current?.goTo(found),
+        getCode: () => value,
+        markSolved() {
+            solved.current = true
+            resave()
+        },
+    }), [value, resave])
+
     return (
         <div className="flex h-full flex-col">
             <div className="min-h-0 flex-1">
                 {ready && (
                     <editor.Component
-                        ref={ref} language={language} functionName={functionName(problem, language)}
+                        ref={codeEditor} language={language} functionName={nameIn(language, problem.signature.name)}
                         value={value} readOnly={status === 'unavailable'} onChange={edit} onChecks={onChecks}
                     />
                 )}
@@ -56,7 +76,3 @@ export default function Solution({ ref, userId, problem, language, onChecks }) {
         </div>
     )
 }
-
-const functionName = ({ signature }, language) => (language === 'python'
-    ? signature.name
-    : signature.name.replace(/_(.)/g, (_, letter) => letter.toUpperCase()))

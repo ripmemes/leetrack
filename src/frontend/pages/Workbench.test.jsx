@@ -24,6 +24,19 @@ vi.mock('../components/CodeEditor.jsx', async () => {
     }
 })
 
+// The sandbox needs a real browser too
+const { runner } = vi.hoisted(() => ({ runner: { run: vi.fn(), stop: vi.fn(), close: vi.fn() } }))
+vi.mock('../runner/runner.js', () => ({ default: () => runner }))
+
+const report = (...statuses) => ({
+    output: '', error: null,
+    tests: statuses.map((status) => ({ args: ['[2, 5]', '8'], expected: '2', actual: '1', output: 'hello', status })),
+})
+const runTests = async () => {
+    await waitFor(() => expect(screen.getByText('Run tests').disabled).toBe(false)) // until the code is loaded
+    fireEvent.click(screen.getByText('Run tests'))
+}
+
 const open = async (id) => {
     render(
         <MemoryRouter initialEntries={[`/problems/${id}`]}>
@@ -96,4 +109,46 @@ test('found problems are listed and lead to their line', async () => {
     expect(goTo).toHaveBeenCalledWith(expect.objectContaining({ startLineNumber: 3 }))
     fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'javascript' } })
     expect(screen.getByText('Loading the checks...')).toBeTruthy()
+})
+
+test('passing all tests marks the problem as solved', async () => {
+    const sent = []
+    mockApi({ 'PUT /problems/1/solutions/python': (body) => { sent.push(body); return { updated_at: 't1' } } })
+    runner.run.mockResolvedValueOnce(report('passed', 'failed')).mockResolvedValueOnce(report('passed', 'passed'))
+    await open(1)
+    await runTests()
+    await screen.findByText('1 of 2 tests passed.')
+    expect(sent).toEqual([])
+    await runTests()
+    await screen.findByText('All 2 tests passed.')
+    // The code did not change since it was loaded, and is saved all the same
+    await waitFor(() => expect(sent).toEqual([{ code: PROBLEM.starter.python, solved: true }]))
+    expect(runner.run).toHaveBeenLastCalledWith(PROBLEM.starter.python, 'binary_search', PROBLEM.tests, expect.any(Function))
+})
+
+test('the first test that did not pass is open and shows its details', async () => {
+    runner.run.mockResolvedValueOnce(report('passed', 'failed', 'skipped'))
+    await open(1)
+    await runTests()
+    await screen.findByText('1 of 3 tests passed.')
+    const tests = [...document.querySelectorAll('details')]
+    expect(tests.map((test) => test.open)).toEqual([false, true, false])
+    expect(tests[1].textContent).toContain('items = [2, 5]\ntarget = 8')
+    expect(tests[1].textContent).toContain('hello')
+})
+
+test('a run can be stopped, and one that fails to start says so', async () => {
+    let end
+    runner.run.mockReturnValueOnce(new Promise((resolve) => { end = resolve }))
+    await open(1)
+    await runTests()
+    expect(screen.getByText('Starting Python...')).toBeTruthy()
+    fireEvent.click(screen.getByText('Stop'))
+    expect(runner.stop).toHaveBeenCalled()
+    end(null)
+    await screen.findByText('Run the tests to see the results here.')
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+    runner.run.mockRejectedValueOnce(new Error('offline'))
+    await runTests()
+    await screen.findByText(/Python could not be started/)
 })

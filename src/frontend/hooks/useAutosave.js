@@ -19,6 +19,7 @@ function createAutosave(key, load, save, show) {
     let status = 'loading'
     let timer
     let busy = false
+    let again = false // save although the text is the same
     let stopped = false
 
     const update = (next) => {
@@ -28,11 +29,13 @@ function createAutosave(key, load, save, show) {
 
     async function push() {
         clearTimeout(timer)
-        if (busy || other || status === 'loading' || status === 'unavailable' || value === saved) return
+        if (busy || other || status === 'loading' || status === 'unavailable' || (value === saved && !again)) return
         // After leaving the page, a newer copy belongs to whoever wrote it.
         if (stopped && readDraft(key) && readDraft(key).value !== value) return
         busy = true
         const sent = value
+        const repeated = again
+        again = false
         update('saving')
         try {
             base = await save(sent)
@@ -41,10 +44,11 @@ function createAutosave(key, load, save, show) {
             const draft = readDraft(key)
             if (draft?.value === sent) removeDraft(key)
             else if (draft) writeDraft(key, { ...draft, base })
-            if (value === saved) update('saved')
+            if (value === saved && !again) update('saved')
             else push()
         } catch (error) {
             busy = false
+            again ||= repeated
             update(error.status === 401 ? 'expired' : 'failed')
             // Without an HTTP status the server was not reached; 5xx and 429 pass too.
             const temporary = !error.status || error.status >= 500 || error.status === 429
@@ -88,7 +92,7 @@ function createAutosave(key, load, save, show) {
         edit(next) {
             value = next
             clearTimeout(timer)
-            if (value === saved && !busy && !other) {
+            if (value === saved && !busy && !other && !again) {
                 removeDraft(key)
                 update('saved')
                 return
@@ -111,6 +115,11 @@ function createAutosave(key, load, save, show) {
                 removeDraft(key)
                 update('saved')
             }
+        },
+        /** Saves even an unchanged text, because `save` now sends something else along with it. */
+        resave() {
+            again = true
+            push()
         },
         stop() {
             push() // do not wait for the delay
@@ -137,6 +146,7 @@ export default function useAutosave(key, load, save) {
     return {
         ...state,
         edit: useCallback((value) => autosave.current.edit(value), []),
+        resave: useCallback(() => autosave.current.resave(), []),
         resolve: useCallback((keepLocal) => autosave.current.resolve(keepLocal), []),
     }
 }
