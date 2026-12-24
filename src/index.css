@@ -66,6 +66,10 @@
     @apply border-accent bg-accent text-on-accent hover:border-accent-strong hover:bg-accent-strong disabled:bg-hover disabled:hover:border-line disabled:hover:bg-hover;
   }
 
+  .btn-quiet {
+    @apply rounded px-2 py-1 text-xs text-muted transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
   .btn-icon {
     @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded text-muted transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed;
   }

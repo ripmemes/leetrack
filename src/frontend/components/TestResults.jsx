@@ -8,7 +8,7 @@ const STATUS = {
     skipped: ['Not run', 'text-muted'],
 }
 
-function Row({ label, children, className = '' }) {
+export function Row({ label, children, className = '' }) {
     return (
         <>
             <dt className="text-muted">{label}</dt>
@@ -17,7 +17,7 @@ function Row({ label, children, className = '' }) {
     )
 }
 
-const Rows = ({ children }) => (
+export const Rows = ({ children }) => (
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded bg-canvas p-3">{children}</dl>
 )
 

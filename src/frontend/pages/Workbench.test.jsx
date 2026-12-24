@@ -8,7 +8,7 @@ const { goTo } = vi.hoisted(() => ({ goTo: vi.fn() }))
 vi.mock('../components/CodeEditor.jsx', async () => {
     const { useImperativeHandle } = await import('react')
     return {
-        default: ({ ref, value, functionName, onChange, onChecks }) => {
+        default: ({ ref, value, functionName, notebook, cellRun, onRunTo, onChange, onChecks }) => {
             useImperativeHandle(ref, () => ({ goTo }))
             const report = () => onChecks({
                 state: 'ready',
@@ -18,6 +18,8 @@ vi.mock('../components/CodeEditor.jsx', async () => {
                 <>
                     <textarea aria-label={`Code of ${functionName}`} value={value} onChange={(e) => onChange(e.target.value)} />
                     <button onClick={report}>Report</button>
+                    {notebook && <button disabled={!onRunTo} onClick={() => onRunTo(7, 'print(1)')}>Run cell</button>}
+                    {cellRun && <p>Cell {cellRun.cell}: {cellRun.message} {cellRun.report?.output}</p>}
                 </>
             )
         },
@@ -151,4 +153,19 @@ test('a run can be stopped, and one that fails to start says so', async () => {
     runner.run.mockRejectedValueOnce(new Error('offline'))
     await runTests()
     await screen.findByText(/Python could not be started/)
+})
+
+test('the notebook runs code without tests, and nothing else can run meanwhile', async () => {
+    let end
+    runner.run.mockReset().mockReturnValueOnce(new Promise((resolve) => { end = resolve }))
+    await open(1)
+    fireEvent.click(screen.getByText('Notebook'))
+    fireEvent.click(await screen.findByText('Run cell'))
+    expect(runner.run).toHaveBeenCalledWith('print(1)', null, [], expect.any(Function))
+    expect(screen.getByText('Cell 7: Starting Python...')).toBeTruthy()
+    expect(screen.getByText('Run cell').disabled).toBe(true)
+    expect(screen.getByText('Stop')).toBeTruthy()
+    end({ output: 'hello', error: null, tests: [] })
+    await screen.findByText('Cell 7: Result of the code up to here hello')
+    expect(screen.getByText('Run tests')).toBeTruthy()
 })

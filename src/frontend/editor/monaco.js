@@ -1,12 +1,15 @@
 // Monaco with only the languages the app offers. It is large, so load this module on demand.
 import * as monaco from 'monaco-editor/editor.js'
 import 'monaco-editor/features/register.all.js'
+import * as javascript from 'monaco-editor/languages/definitions/javascript/javascript.js'
 import 'monaco-editor/languages/definitions/javascript/register.js'
 import 'monaco-editor/languages/definitions/python/register.js'
 import 'monaco-editor/languages/definitions/typescript/register.js'
+import * as typescript from 'monaco-editor/languages/definitions/typescript/typescript.js'
 import { ScriptTarget, javascriptDefaults, typescriptDefaults } from 'monaco-editor/languages/features/typescript/register.js'
 import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker'
 import TypeScriptWorker from 'monaco-editor/language/typescript/ts.worker.js?worker'
+import { difference } from './cells.js'
 
 self.MonacoEnvironment = {
     getWorker: (_, label) => (['javascript', 'typescript'].includes(label) ? new TypeScriptWorker() : new EditorWorker()),
@@ -24,6 +27,47 @@ javascriptDefaults.setCompilerOptions({ ...compilerOptions, allowJs: true, check
 // 80004 suggests turning JSDoc types into TypeScript
 javascriptDefaults.setDiagnosticsOptions({ diagnosticCodesToIgnore: [80004] })
 for (const defaults of [typescriptDefaults, javascriptDefaults]) defaults.addExtraLib(CONSOLE, 'file:///console.d.ts')
+
+// For notebook cells: the same colours, but no checks. TypeScript would check each cell as a file of its own
+for (const [name, { conf, language }] of Object.entries({ javascript, typescript })) {
+    monaco.languages.register({ id: `${name}-cell` })
+    monaco.languages.setLanguageConfiguration(`${name}-cell`, conf)
+    monaco.languages.setMonarchTokensProvider(`${name}-cell`, language)
+}
+
+/** The language of a notebook cell's model. */
+export const cellLanguage = (language) => (language === 'python' ? language : `${language}-cell`)
+
+/**
+ * What the whole-file editor and the notebook cells share. The first four belong to the text, but
+ * Monaco overwrites them there when it creates an editor.
+ */
+export const editorOptions = (language) => ({
+    tabSize: language === 'python' ? 4 : 2,
+    insertSpaces: true,
+    detectIndentation: false,
+    'bracketPairColorization.enabled': false, // only this spelling reaches the text
+    automaticLayout: true,
+    fixedOverflowWidgets: true,
+    fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--font-mono'),
+    fontSize: 13,
+    lineHeight: 24,
+    minimap: { enabled: false },
+    padding: { top: 12, bottom: 12 },
+    scrollBeyondLastLine: false,
+    stickyScroll: { enabled: false },
+})
+
+/** Changes a model to `text` in one step that can be undone. */
+export function replaceText(model, text) {
+    const old = model.getValue()
+    if (old === text) return
+    const { start, end, insert } = difference(old, text)
+    const range = monaco.Range.fromPositions(model.getPositionAt(start), model.getPositionAt(end))
+    model.pushStackElement()
+    model.pushEditOperations([], [{ range, text: insert }], () => null)
+    model.pushStackElement()
+}
 
 /** Builds Monaco's theme from the tokens in index.css. */
 function applyTheme() {

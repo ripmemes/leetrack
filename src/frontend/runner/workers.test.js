@@ -99,6 +99,17 @@ test.each([
 })
 
 test.each([
+    ['javascript', 'const a = 1\nconsole.log(a) // end', 'throw new Error("early")'],
+    ['python', 'a = 1\nprint(a)', '1 / 0'],
+])('%s: without a name, only the code itself runs', (language, code, broken) => {
+    const messages = RUN[language]({ code, name: null, tests: [] })
+    expect(messages.map((message) => message.type)).toEqual(expect.arrayContaining(['start', 'output', 'done']))
+    expect(output(messages)).toBe('1\n')
+    expect(messages.at(-1).error).toBeUndefined()
+    expect(RUN[language]({ code: broken, name: null, tests: [] }).at(-1).error).toMatch(/early|ZeroDivision/)
+})
+
+test.each([
     ['javascript', 'function solve() { for (let i = 0; i < 9999; i++) console.log("line", i); return "x".repeat(1e6) }'],
     ['python', 'def solve(_):\n    for i in range(9999):\n        print("line", i)\n    return "x" * 1000000\n'],
 ])('%s: large output and results are cut', (language, code) => {

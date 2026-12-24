@@ -10,8 +10,9 @@ const MAX_CODE = 50_000 // the server's limit
 /**
  * The user's code for one problem in one language. Remount it for another problem or language.
  * `onReady` is called once the code is there. The ref offers `goTo(problem)`, `getCode()` and `markSolved()`.
+ * The notebook's props are described in Notebook.jsx.
  */
-export default function Solution({ ref, userId, problem, language, onChecks, onReady }) {
+export default function Solution({ ref, userId, problem, language, notebook, cellRun, onRunTo, onChecks, onReady }) {
     const path = `/problems/${problem.id}/solutions`
     const solved = useRef(false)
     const codeEditor = useRef(null)
@@ -53,12 +54,13 @@ export default function Solution({ ref, userId, problem, language, onChecks, onR
     }), [value, resave])
 
     return (
-        <div className="flex h-full flex-col">
+        <div className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1">
                 {ready && (
                     <editor.Component
                         ref={codeEditor} language={language} functionName={nameIn(language, problem.signature.name)}
                         value={value} readOnly={status === 'unavailable'} onChange={edit} onChecks={onChecks}
+                        notebook={notebook} cellRun={cellRun} onRunTo={onRunTo}
                     />
                 )}
                 {editor.failed && (

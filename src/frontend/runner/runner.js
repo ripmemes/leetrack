@@ -124,7 +124,10 @@ export default function createRunner(language) {
     }
 
     return {
-        /** Resolves to a report, or to null if `stop` or `close` ended the run. */
+        /**
+         * Resolves to a report, or to null if `stop` or `close` ended the run.
+         * Without a `name` and tests, only the code itself runs.
+         */
         async run(code, name, tests, onStart) {
             if (language === 'typescript') {
                 const { transform } = await import('sucrase') // removes the types and keeps the line numbers

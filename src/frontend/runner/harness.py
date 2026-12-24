@@ -84,6 +84,8 @@ def run(code, name, tests, post):
         exec(compile(code, FILE, "exec"), module.__dict__)
     except BaseException as error:  # also exit()
         return send("done", error=describe(error))
+    if not name:  # only the code itself was asked for; Pyodide does not turn null into None
+        return send("done")
     solve = getattr(module, name, None)
     if not callable(solve):
         return send("done", error=f"The code has no function named {name}.")

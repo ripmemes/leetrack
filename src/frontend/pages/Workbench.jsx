@@ -68,6 +68,8 @@ function Panels({ problem, userId }) {
     const [checks, setChecks] = useState(NO_CHECKS)
     const [ready, setReady] = useState(false) // whether there is code to run
     const [run, setRun] = useState(NOT_RUN)
+    const [mode, setMode] = useState('editor')
+    const [cellRun, setCellRun] = useState(null) // the last "Run to here" of the notebook
     const editor = useRef(null)
     const runner = useRef(null)
 
@@ -81,6 +83,7 @@ function Panels({ problem, userId }) {
         setChecks(NO_CHECKS)
         setReady(false)
         setRun(NOT_RUN)
+        setCellRun(null)
     }
 
     async function runTests() {
@@ -103,7 +106,24 @@ function Panels({ problem, userId }) {
             show({ state: 'failed', report: null })
         }
     }
-    const running = run.state === 'starting' || run.state === 'running'
+
+    async function runTo(cell, code) {
+        const current = runner.current
+        const show = (next) => { if (runner.current === current) setCellRun(next && { cell, ...next }) }
+        const name = LANGUAGES[language]
+        show({ busy: true, message: `Starting ${name}...` })
+        try {
+            const report = await current.run(code, null, [], () => show({ busy: true, message: 'Running...' }))
+            show(report && {
+                report,
+                message: report.error || report.output ? 'Result of the code up to here' : 'The code up to here ran without output.',
+            })
+        } catch (error) {
+            console.error('Could not run the code:', error)
+            show({ failed: true, message: `${name} could not be started. Check your connection and run the cell again.` })
+        }
+    }
+    const running = run.state === 'starting' || run.state === 'running' || Boolean(cellRun?.busy)
 
     const toggle = (panel) => setOpen((prev) => ({ ...prev, [panel]: !prev[panel] }))
     const resize = (panel) => (size) => setSizes((prev) => ({ ...prev, [panel]: size }))
@@ -183,10 +203,12 @@ function Panels({ problem, userId }) {
                 )}
 
                 <div className={`${visibility('code')} min-w-0 flex-1 flex-col`}>
-                    <section aria-label="Code" className="min-h-0 flex-1 bg-surface">
+                    <section aria-label="Code" className="flex min-h-0 flex-1 flex-col bg-surface">
+                        <Switcher label="Code view" options={{ editor: 'Editor', notebook: 'Notebook' }} value={mode} onChange={setMode} />
                         <Solution
                             key={language} ref={editor} userId={userId} problem={problem} language={language}
                             onChecks={setChecks} onReady={() => setReady(true)}
+                            notebook={mode === 'notebook'} cellRun={cellRun} onRunTo={running ? null : runTo}
                         />
                     </section>
                     <Splitter

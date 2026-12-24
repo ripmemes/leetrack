@@ -71,10 +71,11 @@
         left = MAX_OUTPUT
         let solve
         try {
-            solve = compile(`${code}\nreturn typeof ${name} === 'undefined' ? undefined : ${name}`)()
+            solve = compile(name ? `${code}\nreturn typeof ${name} === 'undefined' ? undefined : ${name}` : code)()
         } catch (error) {
             return send({ type: 'done', error: describe(error) })
         }
+        if (!name) return send({ type: 'done' }) // only the code itself was asked for
         if (typeof solve !== 'function') return send({ type: 'done', error: `The code has no function named ${name}.` })
         send({ type: 'loaded' })
         for (const { args, expected } of tests) {

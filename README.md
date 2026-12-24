@@ -1,6 +1,6 @@
 # Leetrack (WIP)
 
-A coding practice workbench with an AI tutor, built with Flask, React (Vite) and Tailwind CSS. You can browse the problem catalog, add your own problems, write solutions with linting and type checks, run them against tests, and keep notes; the notebook mode and tutor panel are still being built.
+A coding practice workbench with an AI tutor, built with Flask, React (Vite) and Tailwind CSS. You can browse the problem catalog, add your own problems, write solutions with linting and type checks, run them against tests, split them into notebook cells, and keep notes; the tutor panel is still being built.
 
 ---
 
@@ -70,6 +70,7 @@ python src/backend/manage.py db migrate -m "describe the change"
 - **Authentication**: Argon2 password hashing. The login token is a JWT, valid for one hour, stored in an `HttpOnly`, `SameSite=Strict` cookie.
 - **Problem Catalog**: 20 problems, stored as JSON in `src/backend/catalog/`, with search and filters. You can add up to 100 private problems, visible only to you.
 - **Editor**: Python, JavaScript and TypeScript with linting and type checks. They run in the browser and load when a language is opened. Solutions are saved automatically, one per problem and language.
+- **Notebook**: Shows the same solution file as cells of code and Markdown, separated by `# %%` and `# %% [markdown]` (`// %%` in JavaScript and TypeScript). Jupyter tools and VS Code know this format. "Run to here" runs the file from the top to that cell, so there is no hidden state.
 - **Test Runner**: Runs your code in the browser, never on the server, and stops it after 5 seconds. It runs in a sandbox without access to the page, the login cookie or the network. Passing all tests marks the problem as solved.
 - **Notes**: Markdown notes per problem, saved automatically. Unsaved text, also code and the problem form, is kept in the browser until the server has it, so an expired login loses nothing.
 - **AI Algorithm Tutor**: Chat that gives hints and explanations. Replies containing code blocks are withheld.
