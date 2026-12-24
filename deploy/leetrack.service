@@ -1,0 +1,21 @@
+[Unit]
+Description=Leetrack API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=leetrack
+Group=leetrack
+WorkingDirectory=/opt/leetrack
+# One process, because the rate limits are counted in its memory. Settings come from .env.
+ExecStart=/opt/leetrack/.venv/bin/gunicorn --chdir src/backend --bind 127.0.0.1:5000 --workers 1 --threads 8 --no-control-socket app:app
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/leetrack/instance
+
+[Install]
+WantedBy=multi-user.target

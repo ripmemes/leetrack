@@ -69,9 +69,9 @@ class AuthService:
         Raises:
             ValueError: When credentials do not match or user is not found.
         """
-        user = Users.query.filter(
-            (Users.username == identifier) | (Users.email == identifier)
-        ).first()
+        # Only one column is searched, so a username cannot stand in for someone's e-mail address.
+        column = Users.email if "@" in identifier else Users.username
+        user = Users.query.filter(column == identifier).first()
         if not user:
             raise ValueError("Invalid credentials")
 

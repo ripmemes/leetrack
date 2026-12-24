@@ -19,6 +19,9 @@ def backend(tmp_path_factory):
         mp.setenv("OPENAI_API_KEY", "test")
         mp.setenv("FRONTEND_ORIGIN", FRONTEND)
         mp.setenv("DEBUG", "False")
+        mp.setenv("BEHIND_PROXY", "False")
+        mp.setenv("AI_DAILY_LIMIT_PER_USER", "30")
+        mp.setenv("AI_DAILY_LIMIT_TOTAL", "500")
         mp.syspath_prepend(str(Path(__file__).resolve().parent))
         import app as backend_app
 
@@ -49,12 +52,12 @@ def make_user(backend, ai_client):
 
     def _make(name):
         client = backend.app.test_client()
-        client.post("/api/register", json={"username": name, "e-mail": f"{name}@x.io", "password": "pw"})
+        client.post("/api/register", json={"username": name, "e-mail": f"{name}@x.io", "password": "password"})
         assert login(client, name).status_code == 200
         return client, client.get("/api/userId").get_json()["userId"]
 
     return _make
 
 
-def login(client, name, password="pw"):
+def login(client, name, password="password"):
     return client.post("/api/login", json={"username/e-mail": name, "password": password})

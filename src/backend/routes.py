@@ -19,6 +19,7 @@ from services.problem_service import (
 
 AUTH_COOKIE = "access_token"
 MAX_CREDENTIAL = 100  # characters in a username or e-mail address
+MIN_PASSWORD = 8
 MAX_PASSWORD = 1000
 MAX_MESSAGE = 10_000
 
@@ -93,8 +94,9 @@ class Routes:
 
     def _register_routes(self) -> None:
         @self.app.errorhandler(RateLimitExceeded)
-        def rate_limited(_: RateLimitExceeded) -> tuple[dict[str, str], int]:
-            return {"error": "Too many requests. Please try again later."}, 429
+        def rate_limited(exceeded: RateLimitExceeded) -> tuple[dict[str, str], int]:
+            message = exceeded.limit.error_message if exceeded.limit else None
+            return {"error": message or "Too many requests. Please try again later."}, 429
 
         @self.app.errorhandler(RequestEntityTooLarge)
         def too_large(_: RequestEntityTooLarge) -> tuple[dict[str, str], int]:
@@ -113,6 +115,12 @@ class Routes:
                     f"All fields are required. Username and e-mail can have {MAX_CREDENTIAL} characters, "
                     f"the password {MAX_PASSWORD}."
                 )}, 400
+            if len(password) < MIN_PASSWORD:
+                return {"error": f"The password needs at least {MIN_PASSWORD} characters."}, 400
+
+            # Login tells the two apart by the @, so neither can pass for the other
+            if "@" in username or "@" not in email:
+                return {"error": "A username cannot contain @, and an e-mail address needs one."}, 400
 
             try:
                 self.auth_service.register_user(username, email, password)
@@ -184,9 +192,25 @@ class Routes:
             data = self.conversation_service.get_conversation_messages(convo_id, request.user_id)
             return jsonify(data), 200
 
+        def user_key() -> str:
+            return f"user:{request.user_id}"
+
+        # Checked from the shortest window on, and for equal windows from the bottom decorator up.
+        # The first breach stops the check, so a refused question does not count towards the total.
         @self.app.route("/api/ai", methods=["POST"])
         @self.token_required
-        @self.limiter.limit("10 per minute", key_func=lambda: f"user:{request.user_id}")
+        @self.limiter.limit("10 per minute", key_func=user_key)
+        @self.limiter.shared_limit(
+            lambda: f"{self.app.config['AI_DAILY_LIMIT_TOTAL']} per day",
+            scope="ai-total",
+            key_func=lambda: "everyone",
+            error_message="The tutor has reached its daily limit for all users. Try again tomorrow.",
+        )
+        @self.limiter.limit(
+            lambda: f"{self.app.config['AI_DAILY_LIMIT_PER_USER']} per day",
+            key_func=user_key,
+            error_message="You have reached your daily limit of tutor questions.",
+        )
         def ai() -> tuple[Any, int]:
             """Answers a question or a hint button, seeing the user's work on the problem."""
             data = json_object()

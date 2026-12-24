@@ -9,6 +9,7 @@ from flask_limiter.util import get_remote_address
 from flask_migrate import Migrate
 from argon2 import PasswordHasher
 from openai import OpenAI
+from werkzeug.middleware.proxy_fix import ProxyFix
 from services.ai_service import AiTutorService
 from services.auth_service import AuthService
 from services.conversation_service import ConversationService
@@ -36,6 +37,12 @@ ph = PasswordHasher()
 SECRET_KEY = os.getenv("SECRET_AUTHENTIFICATION_KEY")
 app.config["SECRET_KEY"] = SECRET_KEY
 app.config["MAX_CONTENT_LENGTH"] = 512 * 1024  # bytes per request
+app.config["AI_DAILY_LIMIT_PER_USER"] = int(os.getenv("AI_DAILY_LIMIT_PER_USER") or 30)
+app.config["AI_DAILY_LIMIT_TOTAL"] = int(os.getenv("AI_DAILY_LIMIT_TOTAL") or 500)
+# Behind a reverse proxy every request comes from the proxy, which names the client in X-Forwarded-For.
+# Without a proxy, anyone could send that header and get around the limits per IP address.
+if os.getenv("BEHIND_PROXY", "").lower() == "true":
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)
 
 db.init_app(app)
 Migrate(app, db, directory=str(BACKEND / "migrations"))

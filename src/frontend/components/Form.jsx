@@ -2,6 +2,8 @@ import React, {useState} from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { API_URL } from '../api.js'
 
+const MIN_PASSWORD = 8 // the server's limit
+
 export const Form = ({formType,fieldArr,backendURL,setLogged,setUserId}) => {
     // here I need to create the default field dictionary 
     const defaultDictState = {}
@@ -14,6 +16,12 @@ export const Form = ({formType,fieldArr,backendURL,setLogged,setUserId}) => {
     const [formData , setFormData] = useState(defaultDictState);
     const [message, setMessage] = useState(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    // Login takes any password: older accounts may have a shorter one
+    const rules = backendURL === 'register' ? {
+        Password: { text: `At least ${MIN_PASSWORD} characters.`, minLength: MIN_PASSWORD },
+        Username: { text: 'Without @.', pattern: '[^@]*' },
+    } : {}
 
     const handleChange = (e) => {
         const {name , value} = e.target;
@@ -83,8 +91,12 @@ export const Form = ({formType,fieldArr,backendURL,setLogged,setUserId}) => {
                                 onChange={handleChange}
                                 disabled={isSubmitting}
                                 required
+                                minLength={rules[field]?.minLength}
+                                pattern={rules[field]?.pattern}
+                                aria-describedby={rules[field] ? `${field}-rule` : undefined}
                                 className="field"
                         />
+                        {rules[field] && <p id={`${field}-rule`} className="mt-1 text-muted">{rules[field].text}</p>}
                     </div>
                 ))}
                 <button type="submit" disabled={isSubmitting} className="btn btn-primary w-full py-2">

@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly Leetrack database backup
+
+[Timer]
+OnCalendar=*-*-* 03:15
+# Catches up after the server was off at that time
+Persistent=true
+
+[Install]
+WantedBy=timers.target

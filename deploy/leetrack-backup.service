@@ -1,0 +1,14 @@
+[Unit]
+Description=Copy the Leetrack database to another server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=leetrack
+Group=leetrack
+ExecStart=/opt/leetrack/.venv/bin/python /opt/leetrack/deploy/backup.py
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict

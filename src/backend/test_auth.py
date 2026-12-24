@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import os
+from pathlib import Path
 import sqlite3
+import subprocess
 import sys
 from unittest.mock import Mock
 
@@ -179,6 +182,71 @@ def test_ai_is_limited_per_user(make_user, limited, ai_client):
     assert bob.post("/api/ai", json={"message": "hi"}).status_code == 200
 
 
+@pytest.mark.parametrize("password,status", [("1234567", 400), ("12345678", 201)])
+def test_password_needs_eight_characters(make_user, backend, password, status):
+    client = backend.app.test_client()
+    response = client.post("/api/register", json={"username": "carol", "e-mail": "c@x.io", "password": password})
+    assert response.status_code == status
+
+
+@pytest.mark.parametrize("name,email", [("v@x.io", "a@x.io"), ("attacker", "victim")])
+def test_username_and_email_cannot_pass_for_each_other(make_user, backend, name, email):
+    client = backend.app.test_client()
+    response = client.post("/api/register", json={"username": name, "e-mail": email, "password": "password"})
+    assert response.status_code == 400
+
+
+def test_old_username_with_another_users_email_does_not_block_login(make_user, backend):
+    """Accounts from before the rule above may still have an e-mail address as their name."""
+    with backend.app.app_context():
+        backend.auth_service.register_user("v@x.io", "a@x.io", "attacker-password")
+    make_user("v")
+    client = backend.app.test_client()
+    assert login(client, "v@x.io").status_code == 200
+    assert login(client, "v@x.io", "attacker-password").status_code == 401
+
+
+def ask(client):
+    return client.post("/api/ai", json={"message": "hi"})
+
+
+def test_daily_ai_limit_per_user(backend, make_user, limited, monkeypatch):
+    monkeypatch.setitem(backend.app.config, "AI_DAILY_LIMIT_PER_USER", 2)
+    monkeypatch.setitem(backend.app.config, "AI_DAILY_LIMIT_TOTAL", 3)
+    backend.limiter.reset()
+    alice, _ = make_user("alice")
+    bob, _ = make_user("bob")
+    assert [ask(alice).status_code for _ in range(2)] == [200, 200]
+    for _ in range(3):
+        refused = ask(alice)
+    assert refused.status_code == 429
+    assert refused.get_json() == {"error": "You have reached your daily limit of tutor questions."}
+    # Alice's refused questions did not count towards the total, so one is left.
+    assert ask(bob).status_code == 200
+    refused = ask(bob)
+    assert refused.status_code == 429
+    assert "all users" in refused.get_json()["error"]
+
+
+@pytest.mark.parametrize("setting,address", [("True", "203.0.113.7"), ("False", "127.0.0.1")])
+def test_client_address_behind_a_proxy(tmp_path, setting, address):
+    """The setting is read at start, so each case needs a new process."""
+    code = (
+        "from flask import request\n"
+        "from app import app\n"
+        "app.add_url_rule('/ip', 'ip', lambda: request.remote_addr)\n"
+        "print(app.test_client().get('/ip', headers={'X-Forwarded-For': '10.0.0.9, 203.0.113.7'}).text)"
+    )
+    env = os.environ | {
+        "BEHIND_PROXY": setting, "DATABASE_URL": f"sqlite:///{tmp_path}/x.sqlite3",
+        "SECRET_AUTHENTIFICATION_KEY": SECRET, "OPENAI_API_KEY": "test",
+    }
+    run = subprocess.run(
+        [sys.executable, "-c", code], cwd=Path(__file__).parent, env=env, capture_output=True, text=True, check=True
+    )
+    assert run.stdout.strip() == address
+
+
 def test_unknown_user_and_wrong_password_look_the_same(backend, make_user):
     client, _ = make_user("alice")
     wrong = login(client, "alice", "wrong")
@@ -196,7 +264,7 @@ def test_database_rejects_duplicate_that_passes_the_check(backend, make_user, mo
     users.side_effect = backend.db.Model.registry._class_registry["Users"]
     monkeypatch.setattr(sys.modules["services.auth_service"], "Users", users)
 
-    response = client.post("/api/register", json={"username": name, "e-mail": email, "password": "pw"})
+    response = client.post("/api/register", json={"username": name, "e-mail": email, "password": "password"})
     assert response.status_code == 400
     assert response.get_json() == {"error": "Username or email already in use."}
 
@@ -226,10 +294,10 @@ def test_failed_ai_call_saves_nothing(make_user, ai_client):
     [
         [1],
         "text",
-        {"username/e-mail": {"a": 1}, "username": {"a": 1}, "e-mail": "a@x.io", "password": "pw"},
+        {"username/e-mail": {"a": 1}, "username": {"a": 1}, "e-mail": "a@x.io", "password": "password"},
         {"username/e-mail": "alice", "username": "alice", "e-mail": "a@x.io", "password": 5},
-        {"username/e-mail": "a" * 1001, "username": "a" * 101, "e-mail": "a@x.io", "password": "pw"},
-        {"username/e-mail": "\ud800", "username": "\ud800", "e-mail": "a@x.io", "password": "pw"},
+        {"username/e-mail": "a" * 1001, "username": "a" * 101, "e-mail": "a@x.io", "password": "password"},
+        {"username/e-mail": "\ud800", "username": "\ud800", "e-mail": "a@x.io", "password": "password"},
     ],
 )
 def test_malformed_credentials_are_rejected(backend, make_user, url, body):

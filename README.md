@@ -33,6 +33,9 @@ AI_MODEL=openai/gpt-oss-20b
 DATABASE_URL=sqlite:///leetrack.sqlite3
 FRONTEND_ORIGIN=http://localhost:3000
 DEBUG=False
+AI_DAILY_LIMIT_PER_USER=30
+AI_DAILY_LIMIT_TOTAL=500
+BEHIND_PROXY=False
 ```
 
 | Setting | Meaning | Default |
@@ -43,6 +46,10 @@ DEBUG=False
 | `DATABASE_URL` | SQLite database URL. A relative path starts in `instance/`. Databases from before the problem catalog do not work; use a new file. | none, required |
 | `FRONTEND_ORIGIN` | The only origin allowed to call the API from a browser | `http://localhost:3000` |
 | `DEBUG` | `True` turns on Flask's debugger and drops the `Secure` flag from the login cookie. Local development only. | `False` |
+| `AI_DAILY_LIMIT_PER_USER` | Tutor questions per user in 24 hours | `30` |
+| `AI_DAILY_LIMIT_TOTAL` | Tutor questions of all users together in 24 hours | `500` |
+| `BEHIND_PROXY` | `True` takes the visitor's address from the `X-Forwarded-For` header of a reverse proxy. Only behind one, or the limits per address can be bypassed. | `False` |
+| `BACKUP_TARGET` | Where [deploy/backup.py](deploy/backup.py) copies the database, as an `scp` target. Server only. | none |
 
 ### 2. Frontend
 ```bash
@@ -65,6 +72,12 @@ python src/backend/manage.py db migrate -m "describe the change"
 
 ---
 
+## Deployment
+
+[deploy/README.md](deploy/README.md) describes a small server with Caddy, Gunicorn and SQLite, with nightly backups.
+
+---
+
 ## Key Features
 
 - **Authentication**: Argon2 password hashing. The login token is a JWT, valid for one hour, stored in an `HttpOnly`, `SameSite=Strict` cookie.
@@ -75,7 +88,7 @@ python src/backend/manage.py db migrate -m "describe the change"
 - **Notes**: Markdown notes per problem, saved automatically. Unsaved text, also code and the problem form, is kept in the browser until the server has it, so an expired login loses nothing.
 - **AI Tutor**: Sits next to your code, with separate chats per problem. Each question goes with the problem, your code, the failing tests of that code and the findings of the checks. *Nudge*, *Approach*, *Pseudocode* and *Review my solution* each stay at their level, or you ask your own question. The tutor is told not to write code, and replies containing code blocks are withheld.
 - **Light and Dark Theme**: Follows the system until you choose one. The design rules are in [STYLE.md](STYLE.md).
-- **Rate Limiting**: Flask-Limiter, counting in memory, so limits reset on restart and apply per server process.
+- **Rate Limiting**: Flask-Limiter limits registration, login and tutor questions, including a daily number per user and in total. It counts in memory, so limits reset on restart and apply per server process.
 
 ---
 
@@ -92,7 +105,7 @@ python src/backend/manage.py db migrate -m "describe the change"
 Routes marked *(login)* need the cookie set by `POST /api/login`. Browser requests must include credentials.
 
 ### Authentication
-- `POST /api/register` — Register a new user (JSON: `username`, `e-mail`, `password`). 5 per hour per IP.
+- `POST /api/register` — Register a new user (JSON: `username`, `e-mail`, `password`). Passwords need 8 characters, usernames cannot contain `@`. 5 per hour per IP.
 - `POST /api/login` — Log in and set the cookie (JSON: `username/e-mail`, `password`). 5 per minute per IP.
 - `POST /api/logout` — Clear the cookie
 - `GET /api/userId` — Current user ID *(login)*
@@ -116,7 +129,7 @@ A signature and its tests look like this. Types are `int`, `float`, `str`, `bool
 ```
 
 ### AI Assistant
-- `POST /api/ai?convoId=<id>` — Ask the tutor (JSON: `message`, or `hint` as `nudge`, `approach`, `pseudocode` or `review`; optional `problem_id`, which a hint needs, and `language`, `code`, `failures`, `diagnostics`, the last two as lists of texts). Without `convoId`, or with that of another problem, a new conversation starts; the reply returns its `conversation_id`. 10 per minute per user. *(login)*
+- `POST /api/ai?convoId=<id>` — Ask the tutor (JSON: `message`, or `hint` as `nudge`, `approach`, `pseudocode` or `review`; optional `problem_id`, which a hint needs, and `language`, `code`, `failures`, `diagnostics`, the last two as lists of texts). Without `convoId`, or with that of another problem, a new conversation starts; the reply returns its `conversation_id`. 10 per minute per user, and the daily limits above. *(login)*
 - `GET /api/conversations?problem_id=<id>` — List your conversations, without `problem_id` all of them *(login)*
 - `GET /api/messages?conversation_id=<id>` — Conversation history *(login)*
 - `DELETE /api/deleteconvo?conversation_id=<id>` — Delete a conversation *(login)*
