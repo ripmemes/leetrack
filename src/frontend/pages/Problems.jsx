@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
-import AIComponent from '../components/AIComponent.jsx'
 import Difficulty from '../components/Difficulty.jsx'
 import useLoad from '../hooks/useLoad.js'
 
@@ -68,11 +67,11 @@ function ProblemList({ problems }) {
     )
 }
 
-export default function Problems({ userId }) {
+export default function Problems() {
     const { data, error } = useLoad('/problems')
 
     return (
-        <div className="mx-auto max-w-5xl px-4 pb-24 pt-8">
+        <div className="mx-auto max-w-5xl px-4 py-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h1 className="text-xl font-semibold">Problems</h1>
                 <Link to="/problems/new" className="btn btn-primary">Add problem</Link>
@@ -81,10 +80,6 @@ export default function Problems({ userId }) {
             {error && <p role="alert" className="mt-4 text-danger">{error.message}</p>}
             {!error && !data && <p className="mt-4 text-muted">Loading...</p>}
             {data && <ProblemList problems={data} />}
-
-            <div className="fixed bottom-4 right-4 z-10">
-                <AIComponent userId={userId} />
-            </div>
         </div>
     )
 }

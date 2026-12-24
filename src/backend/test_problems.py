@@ -294,6 +294,85 @@ def test_malformed_problem_id_is_rejected(make_user, ai_client, problem_id):
     ai_client.chat.completions.create.assert_not_called()
 
 
+def ask(client, ai_client, query="", **body):
+    """Asks the tutor and returns the conversation and the prompt that was sent."""
+    response = client.post(f"/api/ai{query}", json=body)
+    assert response.status_code == 200, response.get_json()
+    return response.get_json()["conversation_id"], ai_client.chat.completions.create.call_args.kwargs["messages"]
+
+
+def test_tutor_sees_the_work_but_does_not_save_it(make_user, ai_client, catalog):
+    client, _ = make_user("alice")
+    convo, prompt = ask(
+        client, ai_client, message="why?", problem_id=catalog, language="python", code="a = 1\nb = 2",
+        failures=["Expected: 2"], diagnostics=["Line 2: unused"],
+    )
+    context = prompt[-2]["content"]
+    for text in ("Problem: ", "1| a = 1\n2| b = 2", "Expected: 2", "Line 2: unused"):
+        assert text in context
+    assert prompt[-1] == {"role": "user", "content": "why?"}
+    messages = client.get(f"/api/messages?conversation_id={convo}").get_json()
+    assert [m["content"] for m in messages] == ["why?", "A hint"]
+
+
+@pytest.mark.parametrize("hint,name", [("nudge", "Nudge"), ("review", "Review my solution")])
+def test_hint_sets_the_level_and_names_the_message(make_user, ai_client, catalog, hint, name):
+    client, _ = make_user("alice")
+    _, prompt = ask(client, ai_client, hint=hint, message="ignored", problem_id=catalog)
+    assert "Stay at this level" in prompt[0]["content"]
+    assert prompt[-1]["content"] == name
+    _, prompt = ask(client, ai_client, message="hi", problem_id=catalog)
+    assert "Stay at this level" not in prompt[0]["content"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"hint": "solve"},
+        {"hint": ["nudge"]},
+        {"hint": "nudge", "problem_id": None},
+        {"language": "ruby"},
+        {"code": 1},
+        {"failures": "text"},
+        {"diagnostics": [1]},
+    ],
+)
+def test_malformed_tutor_context_is_rejected(make_user, ai_client, catalog, body):
+    client, _ = make_user("alice")
+    body = {"message": "hi", "problem_id": catalog, **body}
+    assert client.post("/api/ai", json=body).status_code == 400
+    ai_client.chat.completions.create.assert_not_called()
+
+
+def test_context_and_history_are_limited(make_user, ai_client, catalog):
+    client, _ = make_user("alice")
+    convo, prompt = ask(
+        client, ai_client, message="m" * 5_000, problem_id=catalog, code="c" * 30_000 + "TAIL_OF_CODE",
+        failures=["f" * 5_000] * 9, diagnostics=["d" * 5_000 + "\ud800"] * 40,
+    )
+    assert len(prompt[-2]["content"]) < 25_000
+    assert "TAIL_OF_CODE" not in prompt[-2]["content"]
+    query = f"?convoId={convo}"
+    ask(client, ai_client, query, message="n" * 5_000, problem_id=catalog)
+    # The first question no longer fits, and its answer is not sent without it.
+    _, prompt = ask(client, ai_client, query, message="last", problem_id=catalog)
+    assert [m["content"][:1] for m in prompt[1:] if "Problem: " not in m["content"]] == ["n", "A", "l"]
+    for _ in range(6):
+        _, prompt = ask(client, ai_client, query, message="x", problem_id=catalog)
+    assert len(prompt) == 1 + 10 + 2
+
+
+def test_conversations_are_listed_and_continued_per_problem(make_user, ai_client, catalog):
+    client, _ = make_user("alice")
+    other = create(client)
+    convo, _ = ask(client, ai_client, message="first", problem_id=catalog)
+    new, prompt = ask(client, ai_client, f"?convoId={convo}", message="second", problem_id=other)
+    assert new != convo
+    assert "first" not in [m["content"] for m in prompt]
+    listed = client.get(f"/api/conversations?problem_id={other}").get_json()
+    assert [c["id"] for c in listed] == [new]
+
+
 # --- Catalog and migrations
 
 

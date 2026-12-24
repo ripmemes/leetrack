@@ -10,7 +10,6 @@ const PATHS = {
     left: 'M3 5h18v14H3zM9 5v14',
     bottom: 'M3 5h18v14H3zM3 14h18',
     right: 'M3 5h18v14H3zM15 5v14',
-    chat: 'M4 5h16v11H10l-5 4v-4H4z',
     trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
 }
 

@@ -9,7 +9,7 @@ const item = (id, title, difficulty, topics, status, own = false) => ({ id, titl
 const open = (path) => render(
     <MemoryRouter initialEntries={[path]}>
         <Routes>
-            <Route path="/problems" element={<Problems userId={1} />} />
+            <Route path="/problems" element={<Problems />} />
             <Route path="/problems/new" element={<ProblemForm userId={1} />} />
             <Route path="/problems/:id" element={<p>Problem page</p>} />
         </Routes>

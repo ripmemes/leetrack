@@ -20,6 +20,7 @@ const DEFAULTS = {
     'GET /problems/1': PROBLEM,
     'GET /problems/1/solutions': {},
     'GET /problems/1/note': { content: '', updated_at: null },
+    'GET /conversations?problem_id=1': [],
 }
 
 /**

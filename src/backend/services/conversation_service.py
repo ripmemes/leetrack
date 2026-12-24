@@ -21,6 +21,14 @@ class ConversationService:
 
         return convo
 
+    def find_conversation(
+        self, conversation_id: int, user_id: int, problem_id: int | None
+    ) -> Conversations | None:
+        """Returns the user's conversation about this problem, or None."""
+        return Conversations.query.filter_by(
+            id=conversation_id, user_id=user_id, problem_id=problem_id
+        ).first()
+
     def add_message(
         self, conversation_id: int, user_id: int, role: str, content: str
     ) -> Messages:
@@ -34,9 +42,9 @@ class ConversationService:
         db.session.add(msg)
         return msg
 
-    def get_user_conversations(self, user_id: int) -> list[dict[str, Any]]:
-        """Returns all conversations belonging to a user."""
-        convos = Conversations.query.filter_by(user_id=user_id).all()
+    def get_user_conversations(self, user_id: int, problem_id: int | None = None) -> list[dict[str, Any]]:
+        """Returns a user's conversations, oldest first, optionally only those about one problem."""
+        convos = Conversations.query.filter_by(user_id=user_id).order_by(Conversations.id).all()
         return [
             {
                 "id": c.id,
@@ -45,6 +53,7 @@ class ConversationService:
                 "problem_id": c.problem_id,
             }
             for c in convos
+            if problem_id is None or c.problem_id == problem_id
         ]
 
     def get_conversation_messages(self, conversation_id: int, user_id: int) -> list[dict[str, Any]]:

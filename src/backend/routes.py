@@ -5,7 +5,7 @@ from flask_limiter import Limiter, RateLimitExceeded
 import jwt
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from services.ai_service import AiTutorService
+from services.ai_service import HINTS, AiTutorService
 from services.auth_service import TOKEN_LIFETIME, AuthService
 from services.conversation_service import ConversationService
 from services.problem_service import (
@@ -27,6 +27,22 @@ def json_object() -> dict[str, Any]:
     """Returns the JSON request body, or an empty dict if it is not an object."""
     data = request.get_json(silent=True)
     return data if isinstance(data, dict) else {}
+
+
+def tutor_context(data: dict[str, Any]) -> dict[str, Any]:
+    """Returns the user's work sent with a question, or raises ValueError. The service shortens it."""
+    language, code = data.get("language"), data.get("code")
+    if language is not None and language not in LANGUAGES:
+        raise ValueError("language must be one of " + ", ".join(LANGUAGES))
+    if code is not None and not isinstance(code, str):
+        raise ValueError("code must be text")
+    context = {"language": language, "code": code}
+    for name in ("failures", "diagnostics"):
+        texts = data.get(name, [])
+        if not isinstance(texts, list) or not all(isinstance(text, str) for text in texts):
+            raise ValueError(f"{name} must be a list of texts")
+        context[name] = texts
+    return context
 
 
 def is_text(*values: Any, limit: int) -> bool:
@@ -154,7 +170,9 @@ class Routes:
         @self.token_required
         def conversations() -> tuple[Any, int]:
             """Fetches the authenticated user's conversations."""
-            data = self.conversation_service.get_user_conversations(request.user_id)
+            data = self.conversation_service.get_user_conversations(
+                request.user_id, request.args.get("problem_id", type=int)
+            )
             return jsonify(data), 200
         @self.app.route("/api/messages")
         @self.token_required
@@ -170,24 +188,41 @@ class Routes:
         @self.token_required
         @self.limiter.limit("10 per minute", key_func=lambda: f"user:{request.user_id}")
         def ai() -> tuple[Any, int]:
+            """Answers a question or a hint button, seeing the user's work on the problem."""
             data = json_object()
             problem_id = data.get("problem_id")
             message = data.get("message")
+            hint = data.get("hint")
             convo_id = request.args.get("convoId", type=int)
 
-            if not is_text(message, limit=MAX_MESSAGE):
-                return jsonify({"error": f"message must have 1 to {MAX_MESSAGE} characters"}), 400
+            if hint is None:
+                if not is_text(message, limit=MAX_MESSAGE):
+                    return jsonify({"error": f"message must have 1 to {MAX_MESSAGE} characters"}), 400
+            elif not isinstance(hint, str) or hint not in HINTS:
+                return jsonify({"error": "hint must be one of " + ", ".join(HINTS)}), 400
+            elif problem_id is None:
+                return jsonify({"error": "A hint needs a problem_id"}), 400
+            try:
+                context = tutor_context(data)
+            except ValueError as e:
+                return jsonify({"error": str(e)}), 400
+            problem = None
             if problem_id is not None:
                 if type(problem_id) is not int:
                     return jsonify({"error": "problem_id must be a number"}), 400
-                if not self.problem_service.get_visible(problem_id, request.user_id):
+                found = self.problem_service.get_visible(problem_id, request.user_id)
+                if not found:
                     return problem_not_found()
+                problem = self.problem_service.describe(found)
 
             reply, convo_id = self.ai_service.chat(
                 user_id=request.user_id,
                 message_text=message,
                 problem_id=problem_id,
                 conversation_id=convo_id,
+                problem=problem,
+                context=context,
+                hint=hint,
             )
             return jsonify({"reply": reply, "conversation_id": convo_id}), 200
 

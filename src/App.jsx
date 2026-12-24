@@ -54,7 +54,7 @@ function App() {
                     <Route path='/register' element={<RegisterForm />} />
                 </Route>
                 <Route element={privateElement}>
-                    <Route path='/problems' element={<Problems userId={userId} />} />
+                    <Route path='/problems' element={<Problems />} />
                     <Route path='/problems/new' element={<ProblemForm userId={userId} />} />
                     <Route path='/problems/:id' element={<Workbench userId={userId} />} />
                     <Route path='/problems/:id/edit' element={<ProblemForm userId={userId} />} />

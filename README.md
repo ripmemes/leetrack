@@ -1,6 +1,6 @@
 # Leetrack (WIP)
 
-A coding practice workbench with an AI tutor, built with Flask, React (Vite) and Tailwind CSS. You can browse the problem catalog, add your own problems, write solutions with linting and type checks, run them against tests, split them into notebook cells, and keep notes; the tutor panel is still being built.
+A coding practice workbench with an AI tutor, built with Flask, React (Vite) and Tailwind CSS. You can browse the problem catalog, add your own problems, write solutions with linting and type checks, run them against tests, split them into notebook cells, keep notes, and ask a tutor that sees your work.
 
 ---
 
@@ -73,7 +73,7 @@ python src/backend/manage.py db migrate -m "describe the change"
 - **Notebook**: Shows the same solution file as cells of code and Markdown, separated by `# %%` and `# %% [markdown]` (`// %%` in JavaScript and TypeScript). Jupyter tools and VS Code know this format. "Run to here" runs the file from the top to that cell, so there is no hidden state.
 - **Test Runner**: Runs your code in the browser, never on the server, and stops it after 5 seconds. It runs in a sandbox without access to the page, the login cookie or the network. Passing all tests marks the problem as solved.
 - **Notes**: Markdown notes per problem, saved automatically. Unsaved text, also code and the problem form, is kept in the browser until the server has it, so an expired login loses nothing.
-- **AI Algorithm Tutor**: Chat that gives hints and explanations. Replies containing code blocks are withheld.
+- **AI Tutor**: Sits next to your code, with separate chats per problem. Each question goes with the problem, your code, the failing tests of that code and the findings of the checks. *Nudge*, *Approach*, *Pseudocode* and *Review my solution* each stay at their level, or you ask your own question. The tutor is told not to write code, and replies containing code blocks are withheld.
 - **Light and Dark Theme**: Follows the system until you choose one. The design rules are in [STYLE.md](STYLE.md).
 - **Rate Limiting**: Flask-Limiter, counting in memory, so limits reset on restart and apply per server process.
 
@@ -83,7 +83,7 @@ python src/backend/manage.py db migrate -m "describe the change"
 
 - 15 catalog problems are adapted from [Exercism's problem-specifications](https://github.com/exercism/problem-specifications), under the [MIT License](src/backend/catalog/LICENSE-exercism.txt). Each problem names its source.
 - The editor is [Monaco](https://github.com/microsoft/monaco-editor), which includes TypeScript's checks. Python is checked by [Ruff](https://github.com/astral-sh/ruff) and [basedpyright](https://github.com/DetachHead/basedpyright), JavaScript and TypeScript are linted by [Biome](https://github.com/biomejs/biome). [Pyodide](https://github.com/pyodide/pyodide) (MPL 2.0) runs Python, and [Sucrase](https://github.com/alangpierce/sucrase) removes the types from TypeScript before it runs. All are served by the app itself.
-- Chat messages are sent to [Groq](https://groq.com/), together with the earlier messages of the same conversation.
+- Tutor questions are sent to [Groq](https://groq.com/), together with the problem, your code, failing tests, found problems and recent messages of the same chat. Long texts are shortened: code to 10,000 characters, earlier messages to the last 10 and 8,000 characters.
 
 ---
 
@@ -116,8 +116,8 @@ A signature and its tests look like this. Types are `int`, `float`, `str`, `bool
 ```
 
 ### AI Assistant
-- `POST /api/ai?convoId=<id>` — Send a message (JSON: `message`, optional `problem_id`). Without `convoId`, a new conversation starts; the reply returns its `conversation_id`. 10 per minute per user. *(login)*
-- `GET /api/conversations` — List your conversations *(login)*
+- `POST /api/ai?convoId=<id>` — Ask the tutor (JSON: `message`, or `hint` as `nudge`, `approach`, `pseudocode` or `review`; optional `problem_id`, which a hint needs, and `language`, `code`, `failures`, `diagnostics`, the last two as lists of texts). Without `convoId`, or with that of another problem, a new conversation starts; the reply returns its `conversation_id`. 10 per minute per user. *(login)*
+- `GET /api/conversations?problem_id=<id>` — List your conversations, without `problem_id` all of them *(login)*
 - `GET /api/messages?conversation_id=<id>` — Conversation history *(login)*
 - `DELETE /api/deleteconvo?conversation_id=<id>` — Delete a conversation *(login)*
 

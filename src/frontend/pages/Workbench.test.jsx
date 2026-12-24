@@ -169,3 +169,29 @@ test('the notebook runs code without tests, and nothing else can run meanwhile',
     await screen.findByText('Cell 7: Result of the code up to here hello')
     expect(screen.getByText('Run tests')).toBeTruthy()
 })
+
+test('the tutor gets the code, the found problems and the failing tests of that code', async () => {
+    const sent = []
+    mockApi({
+        'POST /ai': (body) => { sent.push(body); return { reply: 'Look at line 3.', conversation_id: 1 } },
+        'POST /ai?convoId=1': (body) => { sent.push(body); return { reply: 'Again.', conversation_id: 1 } },
+    })
+    runner.run.mockReset().mockResolvedValueOnce(report('passed', 'failed'))
+    await open(1)
+    await runTests()
+    await screen.findByText('1 of 2 tests passed.')
+    fireEvent.click(screen.getByText('Report'))
+    fireEvent.click(screen.getByText('Tutor'))
+    fireEvent.click(screen.getByText('Nudge'))
+    await screen.findByText('Look at line 3.')
+    expect(sent[0]).toEqual({
+        problem_id: 1, hint: 'nudge', language: 'python', code: PROBLEM.starter.python,
+        failures: ['Input: items = [2, 5], target = 8\nExpected: 2\nActual: 1'],
+        diagnostics: ['Line 3: Wrong type (Pyright)'],
+    })
+    // After a change, the old results are not sent
+    fireEvent.change(screen.getByLabelText('Code of binary_search'), { target: { value: 'pass' } })
+    fireEvent.click(screen.getByText('Approach'))
+    await screen.findByText('Again.')
+    expect(sent[1].failures).toEqual([])
+})

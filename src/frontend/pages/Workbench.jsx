@@ -9,15 +9,32 @@ import Solution from '../components/Solution.jsx'
 import Splitter from '../components/Splitter.jsx'
 import Switcher from '../components/Switcher.jsx'
 import TestResults from '../components/TestResults.jsx'
+import Tutor from '../components/Tutor.jsx'
 import useLoad from '../hooks/useLoad.js'
 import { nameIn } from '../names.js'
 import createRunner from '../runner/runner.js'
 
 const LANGUAGES = { python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript' }
-const HINTS = ['Nudge', 'Approach', 'Pseudocode', 'Review my solution']
 const EXAMPLES = 3
 const NOT_RUN = { state: 'idle', report: null }
 const NO_CHECKS = { state: 'loading', problems: [] }
+// How much of the work goes to the tutor; the server shortens it further
+const SENT = { code: 20_000, failures: 3, diagnostics: 20, text: 1_000 }
+
+/** The tests of a run that did not pass, one text each. `params` are the parameter names. */
+function describeFailures(report, params) {
+    if (!report) return []
+    if (report.error) return [`The code stopped before the tests: ${report.error}`]
+    return report.tests
+        .filter((test) => test.status !== 'passed' && test.status !== 'skipped')
+        .map((test) => [
+            `Input: ${test.args.map((arg, i) => `${params[i]} = ${arg}`).join(', ')}`,
+            `Expected: ${test.expected}`,
+            test.actual !== undefined && `Actual: ${test.actual}`,
+            test.error && `Error: ${test.error}`,
+            test.status === 'stopped' && 'Stopped because it took too long.',
+        ].filter(Boolean).join('\n'))
+}
 
 function PanelToggle({ side, label, open, onToggle }) {
     return (
@@ -73,6 +90,23 @@ function Panels({ problem, userId }) {
     const editor = useRef(null)
     const runner = useRef(null)
 
+    const params = problem.signature.params.map((param) => nameIn(language, param.name))
+
+    /** What the tutor gets to see besides the problem. */
+    function tutorContext() {
+        if (!ready) return {}
+        const code = editor.current.getCode()
+        // Results of an older version of the code would mislead
+        const failures = describeFailures(run.code === code ? run.report : null, params)
+        return {
+            language,
+            code: code.slice(0, SENT.code),
+            failures: failures.slice(0, SENT.failures).map((text) => text.slice(0, SENT.text)),
+            diagnostics: checks.problems.slice(0, SENT.diagnostics).map((found) =>
+                `Line ${found.startLineNumber}: ${found.message} (${found.source})`.slice(0, SENT.text)),
+        }
+    }
+
     useEffect(() => {
         const current = runner.current = createRunner(language)
         return () => current.close()
@@ -93,12 +127,13 @@ function Panels({ problem, userId }) {
         setView('code')
         setOpen((prev) => ({ ...prev, bottom: true }))
         setRun({ state: 'starting', report: null })
+        const code = editor.current.getCode()
         try {
             const report = await current.run(
-                editor.current.getCode(), nameIn(language, problem.signature.name), problem.tests,
+                code, nameIn(language, problem.signature.name), problem.tests,
                 () => show({ state: 'running', report: null }),
             )
-            show(report ? { state: 'done', report } : NOT_RUN)
+            show(report ? { state: 'done', report, code } : NOT_RUN)
             if (!report?.tests.length || runner.current !== current) return
             if (report.tests.every((test) => test.status === 'passed')) editor.current.markSolved()
         } catch (error) {
@@ -225,7 +260,7 @@ function Panels({ problem, userId }) {
                             value={output} onChange={setOutput}
                         />
                         {output === 'tests'
-                            ? <TestResults {...run} language={LANGUAGES[language]} params={problem.signature.params.map((param) => nameIn(language, param.name))} />
+                            ? <TestResults {...run} language={LANGUAGES[language]} params={params} />
                             : <ProblemList {...checks} onSelect={(problem) => editor.current?.goTo(problem)} />}
                     </section>
                 </div>
@@ -246,19 +281,9 @@ function Panels({ problem, userId }) {
                     <div className={`min-h-0 flex-1 flex-col ${side === 'notes' ? 'flex' : 'hidden'}`}>
                         <Notes userId={userId} problemId={problem.id} />
                     </div>
-                    {side === 'tutor' && (
-                        <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
-                            <p className="flex-1 overflow-y-auto text-muted">
-                                The tutor is not available here yet. You can use the chat on the{' '}
-                                <Link to="/problems" className="link">problems page</Link>.
-                            </p>
-                            <div className="flex flex-wrap gap-2">
-                                {HINTS.map((hint) => <button key={hint} type="button" className="btn" disabled>{hint}</button>)}
-                            </div>
-                            <input aria-label="Message to the tutor" className="field" placeholder="Ask a question" disabled />
-                            <p className="text-xs text-muted">Your code and messages are sent to Groq.</p>
-                        </div>
-                    )}
+                    <div className={`min-h-0 flex-1 flex-col ${side === 'tutor' ? 'flex' : 'hidden'}`}>
+                        <Tutor problemId={problem.id} ready={ready} getContext={tutorContext} />
+                    </div>
                 </section>
             </div>
         </div>
