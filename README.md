@@ -1,6 +1,6 @@
 # Leetrack (WIP)
 
-A coding practice workbench with an AI tutor, built with Flask, React (Vite) and Tailwind CSS. You can browse the problem catalog, add your own problems, write solutions with linting and type checks, and keep notes; the test runner and tutor panel are still being built.
+A coding practice workbench with an AI tutor, built with Flask, React (Vite) and Tailwind CSS. You can browse the problem catalog, add your own problems, write solutions with linting and type checks, run them against tests, and keep notes; the notebook mode and tutor panel are still being built.
 
 ---
 
@@ -70,6 +70,7 @@ python src/backend/manage.py db migrate -m "describe the change"
 - **Authentication**: Argon2 password hashing. The login token is a JWT, valid for one hour, stored in an `HttpOnly`, `SameSite=Strict` cookie.
 - **Problem Catalog**: 20 problems, stored as JSON in `src/backend/catalog/`, with search and filters. You can add up to 100 private problems, visible only to you.
 - **Editor**: Python, JavaScript and TypeScript with linting and type checks. They run in the browser and load when a language is opened. Solutions are saved automatically, one per problem and language.
+- **Test Runner**: Runs your code in the browser, never on the server, and stops it after 5 seconds. It runs in a sandbox without access to the page, the login cookie or the network. Passing all tests marks the problem as solved.
 - **Notes**: Markdown notes per problem, saved automatically. Unsaved text, also code and the problem form, is kept in the browser until the server has it, so an expired login loses nothing.
 - **AI Algorithm Tutor**: Chat that gives hints and explanations. Replies containing code blocks are withheld.
 - **Light and Dark Theme**: Follows the system until you choose one. The design rules are in [STYLE.md](STYLE.md).
@@ -80,7 +81,7 @@ python src/backend/manage.py db migrate -m "describe the change"
 ## Third Parties
 
 - 15 catalog problems are adapted from [Exercism's problem-specifications](https://github.com/exercism/problem-specifications), under the [MIT License](src/backend/catalog/LICENSE-exercism.txt). Each problem names its source.
-- The editor is [Monaco](https://github.com/microsoft/monaco-editor), which includes TypeScript's checks. Python is checked by [Ruff](https://github.com/astral-sh/ruff) and [basedpyright](https://github.com/DetachHead/basedpyright), JavaScript and TypeScript are linted by [Biome](https://github.com/biomejs/biome). All are served by the app itself.
+- The editor is [Monaco](https://github.com/microsoft/monaco-editor), which includes TypeScript's checks. Python is checked by [Ruff](https://github.com/astral-sh/ruff) and [basedpyright](https://github.com/DetachHead/basedpyright), JavaScript and TypeScript are linted by [Biome](https://github.com/biomejs/biome). [Pyodide](https://github.com/pyodide/pyodide) (MPL 2.0) runs Python, and [Sucrase](https://github.com/alangpierce/sucrase) removes the types from TypeScript before it runs. All are served by the app itself.
 - Chat messages are sent to [Groq](https://groq.com/), together with the earlier messages of the same conversation.
 
 ---
