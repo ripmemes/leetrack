@@ -3,6 +3,7 @@ from typing import Any, Callable
 from flask import Flask, Response, jsonify, request
 from flask_limiter import Limiter, RateLimitExceeded
 import jwt
+from openai import RateLimitError
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from services.ai_service import HINTS, AiTutorService
@@ -97,6 +98,14 @@ class Routes:
         def rate_limited(exceeded: RateLimitExceeded) -> tuple[dict[str, str], int]:
             message = exceeded.limit.error_message if exceeded.limit else None
             return {"error": message or "Too many requests. Please try again later."}, 429
+
+        @self.app.errorhandler(RateLimitError)
+        def tutor_busy(_: RateLimitError) -> tuple[dict[str, str], int]:
+            """Groq refused the question, because all users together share its limits."""
+            return {"error": (
+                "The tutor is getting too many questions right now. Try again in a minute, "
+                "or later if this keeps happening."
+            )}, 503
 
         @self.app.errorhandler(RequestEntityTooLarge)
         def too_large(_: RequestEntityTooLarge) -> tuple[dict[str, str], int]:

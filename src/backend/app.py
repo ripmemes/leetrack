@@ -25,7 +25,11 @@ except ImportError:
 
 
 load_dotenv()
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"), base_url="https://api.groq.com/openai/v1")
+# The defaults wait 10 minutes and try again, after a rate limit only once Groq's waiting time is over.
+# A few such calls would block every server thread.
+client = OpenAI(
+    api_key=os.getenv("OPENAI_API_KEY"), base_url="https://api.groq.com/openai/v1", timeout=60, max_retries=0
+)
 
 BACKEND = Path(__file__).resolve().parent
 # Relative SQLite paths start in this folder. Without a fixed one, Flask picks another folder
@@ -34,7 +38,10 @@ app = Flask(__name__, instance_path=str(BACKEND.parents[1] / "instance"))
 app.debug = os.getenv("DEBUG", "").lower() == "true"
 app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('DATABASE_URL')
 ph = PasswordHasher()
-SECRET_KEY = os.getenv("SECRET_AUTHENTIFICATION_KEY")
+SECRET_KEY = os.getenv("SECRET_AUTHENTIFICATION_KEY") or ""
+# With an empty key or the placeholder of .env.template, anyone could sign a login for any user.
+if len(SECRET_KEY) < 32:
+    raise RuntimeError("SECRET_AUTHENTIFICATION_KEY needs at least 32 characters, see README.md")
 app.config["SECRET_KEY"] = SECRET_KEY
 app.config["MAX_CONTENT_LENGTH"] = 512 * 1024  # bytes per request
 app.config["AI_DAILY_LIMIT_PER_USER"] = int(os.getenv("AI_DAILY_LIMIT_PER_USER") or 30)

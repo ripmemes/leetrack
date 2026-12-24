@@ -1,5 +1,6 @@
 # src/backend/services/auth_service.py
 from datetime import datetime, timedelta, timezone
+from threading import Semaphore
 from typing import Any
 
 from argon2 import PasswordHasher
@@ -10,6 +11,8 @@ from sqlalchemy.exc import IntegrityError
 from models import Users, db
 
 TOKEN_LIFETIME = timedelta(hours=1)
+# Argon2 takes 64 MB per password. More at once could use up the memory of a small server.
+HASHING = Semaphore(2)
 
 
 class AuthService:
@@ -45,7 +48,8 @@ class AuthService:
         if existing_user:
             raise ValueError("Username or email already in use.")
 
-        hashed_password = self.ph.hash(password)
+        with HASHING:
+            hashed_password = self.ph.hash(password)
         user = Users(username=username, email=email, password=hashed_password)
         db.session.add(user)
         try:
@@ -76,7 +80,8 @@ class AuthService:
             raise ValueError("Invalid credentials")
 
         try:
-            self.ph.verify(user.password, password)
+            with HASHING:
+                self.ph.verify(user.password, password)
         except VerifyMismatchError as exc:
             raise ValueError("Invalid credentials") from exc
 

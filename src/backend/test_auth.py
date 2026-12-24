@@ -7,9 +7,13 @@ from pathlib import Path
 import sqlite3
 import subprocess
 import sys
+import threading
+import time
 from unittest.mock import Mock
 
+import httpx
 import jwt
+from openai import RateLimitError
 import pytest
 
 from .conftest import FRONTEND, SECRET, login
@@ -247,6 +251,40 @@ def test_client_address_behind_a_proxy(tmp_path, setting, address):
     assert run.stdout.strip() == address
 
 
+@pytest.mark.parametrize("key", ["", "<>", "x" * 31])
+def test_app_does_not_start_with_a_weak_signing_key(tmp_path, key):
+    env = os.environ | {
+        "DATABASE_URL": f"sqlite:///{tmp_path}/x.sqlite3", "SECRET_AUTHENTIFICATION_KEY": key, "OPENAI_API_KEY": "test",
+    }
+    run = subprocess.run(
+        [sys.executable, "-c", "import app"], cwd=Path(__file__).parent, env=env, capture_output=True, text=True
+    )
+    assert run.returncode != 0
+    assert "SECRET_AUTHENTIFICATION_KEY needs at least 32 characters" in run.stderr
+
+
+def test_few_passwords_are_checked_at_once(backend, make_user, monkeypatch):
+    make_user("alice")
+    running, most, lock = 0, 0, threading.Lock()
+
+    def verify(*_):
+        nonlocal running, most
+        with lock:
+            running += 1
+            most = max(most, running)
+        time.sleep(0.02)
+        with lock:
+            running -= 1
+
+    monkeypatch.setattr(backend.auth_service, "ph", Mock(verify=verify))
+    threads = [threading.Thread(target=login, args=(backend.app.test_client(), "alice")) for _ in range(6)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert most == 2
+
+
 def test_unknown_user_and_wrong_password_look_the_same(backend, make_user):
     client, _ = make_user("alice")
     wrong = login(client, "alice", "wrong")
@@ -286,6 +324,16 @@ def test_failed_ai_call_saves_nothing(make_user, ai_client):
 
     messages = client.get(f"/api/messages?conversation_id={convo}").get_json()
     assert [m["content"] for m in messages] == ["first", "A hint"]
+
+
+def test_rate_limit_of_groq_is_explained(make_user, ai_client):
+    client, _ = make_user("alice")
+    response = httpx.Response(429, request=httpx.Request("POST", "https://api.groq.com"))
+    ai_client.chat.completions.create.side_effect = RateLimitError("secret details", response=response, body=None)
+    refused = ask(client)
+    assert refused.status_code == 503
+    assert refused.get_json()["error"].startswith("The tutor is getting too many questions right now.")
+    assert client.get("/api/conversations").get_json() == []
 
 
 @pytest.mark.parametrize("url", ["/api/login", "/api/register"])

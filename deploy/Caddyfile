@@ -19,7 +19,11 @@
 	header @app Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 	handle /api/* {
-		reverse_proxy 127.0.0.1:5000
+		reverse_proxy 127.0.0.1:5000 {
+			# Waits for the whole body, so slow senders cannot occupy Gunicorn's few threads.
+			# Must be larger than MAX_CONTENT_LENGTH in app.py.
+			request_buffers 600KB
+		}
 	}
 
 	# The names of these files change with their content, so browsers may keep them.

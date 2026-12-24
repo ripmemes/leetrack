@@ -2,7 +2,7 @@
 
 Caddy serves the built frontend and passes `/api/` to one Gunicorn process, which uses a SQLite file. No Docker, no Redis. The frontend is built on your machine; the server needs no Node.
 
-The commands are for Ubuntu 24.04 or a similar system with Python 3.10 or newer.
+The commands are for Ubuntu 24.04 or a similar system with Python 3.12 or newer. Caddy and Gunicorn together use about 170 MB of memory, and up to about 300 MB for a moment when several people log in at once.
 
 ## You need
 
